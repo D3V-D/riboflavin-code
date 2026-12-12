@@ -438,6 +438,7 @@ def parse_args():
     parser.add_argument("--structural_loss_max_timestep", type=int, default=500)
     parser.add_argument("--baselines_path", type=Path)
     parser.add_argument("--cohort_key")
+    parser.add_argument("--balanced_v2", action="store_true", help="Use weight as target ratio, capped at lambda 0.01, with a one-SD hinge.")
     parser.add_argument("--audit_steps", action="store_true")
     args = parser.parse_args()
     env_local_rank = int(os.environ.get("LOCAL_RANK", -1))
@@ -952,9 +953,13 @@ def main():
                 penalty = loss.new_zeros(())
                 if args.structural_loss_weight:
                     captions = tokenizer.batch_decode(batch["input_ids"], skip_special_tokens=True)
-                    penalty = args.structural_loss_weight * structural_loss(
+                    raw = structural_loss(
                         vae, noise_scheduler, noisy_latents, model_pred, timesteps,
-                        captions, profiles, args.structural_loss_max_timestep)
+                        captions, profiles, args.structural_loss_max_timestep, hinge=args.balanced_v2)
+                    weight = args.structural_loss_weight
+                    if args.balanced_v2:
+                        weight = (weight * pixel / (raw.detach() + 1e-5)).clamp(max=0.01)
+                    penalty = weight * raw
                     loss = loss + penalty
                 if not torch.isfinite(loss):
                     raise FloatingPointError("Nonfinite training loss")
@@ -1009,6 +1014,8 @@ def main():
                         logger.info(f"Saved state to {save_path}")
 
             logs = dict(loss=loss.item(), pixel=pixel.item(), structural=penalty.item())
+            if args.balanced_v2 and args.structural_loss_weight:
+                logs.update(raw=raw.item(), weight=weight.item())
             progress_bar.set_postfix(**logs)
             if args.audit_steps and accelerator.sync_gradients:
                 torch.cuda.synchronize()

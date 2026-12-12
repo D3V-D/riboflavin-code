@@ -163,7 +163,7 @@ def clean_latents(noisy, prediction, alpha, kind):
 
 
 def structural_loss(
-    vae, scheduler, noisy, prediction, steps, captions, profiles, maximum
+    vae, scheduler, noisy, prediction, steps, captions, profiles, maximum, *, hinge=False
 ):
     keys = [match_key(c, profiles) for c in captions]
     idx = (steps < maximum).nonzero().flatten()
@@ -192,9 +192,10 @@ def structural_loss(
             for i in idx.tolist()
         ]
     )
-    squared_z = (
+    deviation = (
         (values - targets[:, :, 0]) / targets[:, :, 1].clamp_min(1e-5)
-    ).square()
+    )
+    squared_z = (torch.relu(deviation.abs() - 1.0) if hinge else deviation).square()
     # Both branches of torch.where are evaluated.
     tail = 16.0 + torch.sqrt((squared_z - 16.0).clamp_min(0) + 1e-6)
     # Saturated max_thickness has effectively zero variance in some cohorts.

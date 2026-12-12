@@ -54,6 +54,61 @@ def jobs():
             yield group, key
 
 
+def training_command(group, key, out, *, smoke=False, balanced=False):
+    ds = group[:3]
+    cmd = [
+        sys.executable,
+        "-u",
+        "train_text_to_image_lora.py",
+        "--pretrained_model_name_or_path",
+        BASE,
+        "--train_data_dir",
+        f"cohorts_{ds}.csv",
+        "--cohort_key",
+        key,
+        "--baselines_path",
+        f"concentration_baselines_{ds}.json",
+        "--structural_loss_weight",
+        "0.0" if group == "ds2_unconstrained" else ("0.05" if balanced else "0.15"),
+        "--structural_loss_max_timestep",
+        "200" if balanced else "500",
+        "--output_dir",
+        str(out),
+        "--resolution",
+        "512",
+        "--center_crop",
+        "--image_interpolation_mode",
+        "bicubic",
+        "--train_batch_size",
+        "1",
+        "--rank",
+        "64",
+        "--learning_rate",
+        "5e-5",
+        "--lr_scheduler",
+        "constant",
+        "--lr_warmup_steps",
+        "0",
+        "--seed",
+        "42",
+        "--max_train_steps",
+        "20" if smoke else "1500",
+        "--checkpointing_steps",
+        "2000",
+        "--gradient_checkpointing",
+        "--use_8bit_adam",
+        "--mixed_precision",
+        "bf16",
+        "--report_to",
+        "none",
+    ]
+    if balanced:
+        cmd.append("--balanced_v2")
+    if smoke or balanced:
+        cmd.append("--audit_steps")
+    return cmd
+
+
 def main():
     import fcntl
 
@@ -67,58 +122,10 @@ def main():
     if args.smoke:
         queue = [("ds2_constrained", "6.25")]
     for group, key in queue:
-        ds = group[:3]
         out = MODELS / ("smoke" if args.smoke else group) / key
         if out.exists() and not args.smoke:
             raise FileExistsError(f"Refusing to overwrite {out}")
-        cmd = [
-            sys.executable,
-            "-u",
-            "train_text_to_image_lora.py",
-            "--pretrained_model_name_or_path",
-            BASE,
-            "--train_data_dir",
-            f"cohorts_{ds}.csv",
-            "--cohort_key",
-            key,
-            "--baselines_path",
-            f"concentration_baselines_{ds}.json",
-            "--structural_loss_weight",
-            "0.0" if group == "ds2_unconstrained" else "0.15",
-            "--structural_loss_max_timestep",
-            "500",
-            "--output_dir",
-            str(out),
-            "--resolution",
-            "512",
-            "--center_crop",
-            "--image_interpolation_mode",
-            "bicubic",
-            "--train_batch_size",
-            "1",
-            "--rank",
-            "64",
-            "--learning_rate",
-            "5e-5",
-            "--lr_scheduler",
-            "constant",
-            "--lr_warmup_steps",
-            "0",
-            "--seed",
-            "42",
-            "--max_train_steps",
-            "20" if args.smoke else "1500",
-            "--checkpointing_steps",
-            "2000",
-            "--gradient_checkpointing",
-            "--use_8bit_adam",
-            "--mixed_precision",
-            "bf16",
-            "--report_to",
-            "none",
-        ]
-        if args.smoke:
-            cmd.append("--audit_steps")
+        cmd = training_command(group, key, out, smoke=args.smoke)
         print(group, key, flush=True)
         subprocess.run(cmd, check=True)
 

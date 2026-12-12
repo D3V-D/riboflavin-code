@@ -29,7 +29,7 @@ from structural import clean_latents, match_key, structural_loss
 
 def verify_reference():
     # Normalize line endings and compare the original columns, including metadata,
-    # in stored row order with the SHA256 digests from commit d41dd0c.
+    # in stored row order with d41dd0c data digests and the v2-capable trainer/loss digests.
     for path, expected in json.loads(Path("reference_sha256.json").read_text()).items():
         data = Path(path).read_bytes().replace(b"\r\n", b"\n")
         if path.startswith("features_"):

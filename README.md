@@ -49,7 +49,7 @@ in bytes. Smoke weights are isolated under jcim_models/smoke.
 [Benchmark, ablation and top-15 permutation tables](results_71.md)
 
 Clustering stays pinned to ORIGINAL_61. The 10 additions enter evaluation
-only. The regression checks use reference_sha256.json with hashes computed from d41dd0c to verify
+only. The regression checks use reference_sha256.json with data hashes from d41dd0c and updated v2 trainer and loss hashes to verify
 the original CSV fields, trainer, loss, manifests and calibration files.
 Run the checks against the committed artifacts before any recalibration.
 
@@ -108,3 +108,28 @@ test holds out real images from the RF, but those images were available to
 the generators. Treat this as exploratory. An independent augmentation claim
 requires an external test set or generators and calibration fit exclusively
 on each permitted training subset. Only DS2 has an unconstrained comparator.
+
+### Balanced v2 run
+
+Run run_and_eval_v2.py from /workspace in the prepared container. The
+--check-only option validates the inputs without training or generating.
+The runner reads the original lock, preserves the original weights and CSVs,
+copies the verified 6.25 retest adapter and trains five water and twelve NaOH
+adapters sequentially. Each job logs to jcim_models_v2/<group>/<key>.partial/train.log
+until completion, then the directory loses its .partial suffix. Rerunning
+skips completed adapters and completed generation cohorts. Failed training
+jobs restart from the base model.
+
+The --balanced_v2 option sets a one-SD dead zone before the existing tail
+softening. For t below 200 the detached multiplier is the smaller of 0.01
+and 0.05 times pixel loss divided by (raw penalty + 1e-5). Legacy commands
+keep their fixed multiplier and zero-width dead zone.
+
+The original 600 unconstrained and 1,800 fixed-weight feature rows are
+reused from eval_results, along with the 100 original retest images.
+The other 1,700 slots use generated_images_v2. Accepted retries retain
+their actual seeds. The v2 generation log covers the 18 dynamic cohorts.
+The audit writes eval_results_v2, including matched-seed sensitivity tables,
+and compares real-only augmentation with each available method separately.
+DS1 has no unconstrained arm. Augmentation remains exploratory because the
+generators saw the downstream holdout images.

@@ -49,3 +49,5 @@ generated_images/
 jcim_models/
 *.log
 __pycache__/
+jcim_models_v2/
+generated_images_v2/
