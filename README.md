@@ -17,14 +17,14 @@ stable-diffusion-v1-5/stable-diffusion-v1-5 repository.
 docker exec ribo_training pip install diffusers==0.43.0 transformers==5.27.1 peft==0.22.0 accelerate==1.16.0 bitsandbytes==0.51.0 datasets==5.2.0 scikit-image==0.26.0 scikit-learn==1.10.0 opencv-python-headless==5.1.0.95
 .\.conda\python.exe features.py
 .\.conda\python.exe run_ml_benchmarks.py
-docker exec -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 ribo_training python calibrate.py
+# Use the frozen calibration and cohort files from this branch.
 docker exec -e OMP_NUM_THREADS=2 ribo_training python check_pipeline.py
 docker exec -e OMP_NUM_THREADS=4 ribo_training python run_all_24_loras.py --smoke
 ```
 
 The CPU extraction and benchmark environment used NumPy 2.4.3, pandas 3.0.2,
 SciPy 1.17.1, scikit-learn 1.8.0, OpenCV 4.13.0, scikit-image 0.26.0,
-Pillow and tqdm. Both CSVs contain 61 descriptors and three metadata fields.
+Pillow and tqdm. Both CSVs contain 71 descriptors and three metadata fields.
 The prepare function crops the center square before bicubic resizing.
 The grayscale descriptor pipeline uses luminance. Structural targets and
 decoded VAE images both use channel means.
@@ -44,6 +44,34 @@ can saturate max_thickness. The smoke log records the pre-clipping gradient
 norm, weighted structural loss, cumulative seconds and CUDA allocator peaks
 in bytes. Smoke weights are isolated under jcim_models/smoke.
 
+### Complementary descriptors and CPU analyses
+
+[Benchmark, ablation and top-15 permutation tables](results_71.md)
+
+Clustering stays pinned to ORIGINAL_61. The 10 additions enter evaluation
+only. The regression checks use reference_sha256.json with hashes computed from d41dd0c to verify
+the original CSV fields, trainer, loss, manifests and calibration files.
+Run the checks against the committed artifacts before any recalibration.
+
+Shape summaries use eight-connected dark regions (gray below 100). A region
+can represent a projected aggregate. Singleton axes can yield ratios below 1
+because the denominator is floored at one pixel. Lacunarity averages mass
+variation over nonoverlapping boxes of width 8, 16 and 32. Coherence uses
+3x3 Sobel derivatives with Gaussian smoothing of the tensor entries at
+sigma 1.5 px. The FFT ratio uses squared log(1 + magnitude) outside radius
+128 px divided by the total squared log magnitude. CIELAB b* uses float RGB.
+Check focus and illumination as possible confounders of Laplacian variance
+and b* before attributing predictive performance to crystal morphology.
+
+The blocked ablation compares morphology (15), texture and intensity (50),
+spatial/fractal (3), frequency (2), color (1), original 61, new 10 and all 71.
+Each group fits its own training-only filter and scaler on identical splits.
+Permutation importance uses the full RF on held-out blocked folds. Positive
+scores measure Macro-F1 decrease (fraction) or MAE increase after shuffling.
+Ten permutations per feature use seed 42 and matched index permutations.
+Means and sample SD are across five fold averages. Correlated descriptors can
+share predictive information and dilute individual rankings.
+
 ### Full training and subsequent evaluation
 
 Launch only after reviewing the smoke results. The runner holds a process
@@ -61,7 +89,15 @@ to reuse saved images. Showcase pairs put the unconstrained image on the left.
 docker exec -e OMP_NUM_THREADS=4 ribo_training python evaluate_synthetic.py
 ```
 
-Seeds 42 through 141 are shared across cohorts. BH correction is applied
+The primary seeds are 42 through 141 in each cohort. The safety checker stays
+active. Flagged images receive two retries at seed offsets 100 and 200. The
+generation log records each attempt. Exhausted slots are omitted, and the
+audit reads only accepted slots from that log. Showcase pairs require matched
+actual seeds. Report counts and exclusion rates by cohort before interpreting
+results. The feature_set_summary.csv file reports MAZ and RMSZ within each
+cohort for 16 conventional counterparts of the loss terms, the 10 held-out
+complementary descriptors and all 71 descriptors. The conventional and soft
+implementations of the 16 measurements differ. BH correction is applied
 separately within each cohort and test family across descriptors with valid
 p-values. MAZ and RMSZ summarize cohort mean differences divided by real
 sample SD, excluding zero-SD descriptors. The paired augmentation experiment

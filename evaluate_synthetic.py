@@ -1,6 +1,8 @@
 """Generate matched seeds, audit each cohort and evaluate RF transfer."""
 
 import argparse
+import csv
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -14,12 +16,32 @@ from scipy.stats import (
 )
 from sklearn.model_selection import train_test_split
 
-from features import CSV, NAMES, extract
+from features import CSV, HELDOUT_10, NAMES, extract
 from run_all_24_loras import BASE, MODELS, caption, jobs
 from run_ml_benchmarks import fit, score, splits
+from structural import ORDER
 
 ROOT = Path("generated_images")
 SEEDS = range(42, 142)
+
+
+FEATURE_SETS = {"loss_related_16": ORDER, "heldout_10": HELDOUT_10, "all_71": NAMES}
+
+
+def screened_sample(draw, group, key, slot, log):
+    """Keep screening enabled. Reserve distinct deterministic seeds for two retries."""
+    for attempt in range(3):
+        seed = slot + attempt * len(SEEDS)
+        result = draw(seed)
+        if result.nsfw_content_detected is None:
+            raise RuntimeError("Expected active image screening")
+        flagged = bool(result.nsfw_content_detected[0])
+        status = ("exhausted" if attempt == 2 else "flagged") if flagged else "saved"
+        log.writerow([group, key, slot, seed, attempt, status])
+        if not flagged:
+            return result.images[0]
+    warnings.warn(f"Skipping {group}/{key}/{slot} after three flags")
+    return None
 
 
 def generate():
@@ -29,30 +51,47 @@ def generate():
     pipe = StableDiffusionPipeline.from_pretrained(BASE, torch_dtype=torch.float16).to(
         "cuda"
     )
-    for group, key in jobs():
-        out = ROOT / group / key
-        out.mkdir(parents=True, exist_ok=True)
-        pipe.load_lora_weights(str(MODELS / group / key))
-        for seed in SEEDS:
-            result = pipe(
-                caption(key),
-                height=512,
-                width=512,
-                num_inference_steps=30,
-                guidance_scale=7.5,
-                generator=torch.Generator("cuda").manual_seed(seed),
-            )
-            if result.nsfw_content_detected and result.nsfw_content_detected[0]:
-                raise ValueError((group, key, seed, "filtered"))
-            result.images[0].save(out / f"{seed}.png")
-        pipe.unload_lora_weights()
+    ROOT.mkdir(exist_ok=True)
+    with (ROOT / "generation_log.csv").open("w", newline="", buffering=1) as f:
+        log = csv.writer(f)
+        log.writerow(["group", "key", "slot", "seed", "attempt", "status"])
+        for group, key in jobs():
+            out = ROOT / group / key
+            out.mkdir(parents=True, exist_ok=True)
+            pipe.load_lora_weights(str(MODELS / group / key))
+
+            def draw(seed):
+                return pipe(
+                    caption(key),
+                    height=512,
+                    width=512,
+                    num_inference_steps=30,
+                    guidance_scale=7.5,
+                    generator=torch.Generator("cuda").manual_seed(seed),
+                )
+
+            for slot in SEEDS:
+                image = screened_sample(draw, group, key, slot, log)
+                if image is not None:
+                    image.save(out / f"{slot}.png")
+            pipe.unload_lora_weights()
+    saved = saved_slots()
     out = ROOT / "showcase"
     out.mkdir(exist_ok=True)
     for group, key in jobs():
         if group == "ds2_constrained":
+            matches = [
+                i
+                for i in SEEDS
+                if (g_seed := saved.get((group, key, i))) is not None
+                and saved.get(("ds2_unconstrained", key, i)) == g_seed
+            ]
+            if not matches:
+                warnings.warn(f"No matched showcase seeds for {key}")
+                continue
             pair = Image.new("RGB", (1024, 512))
             for i, g in enumerate(("ds2_unconstrained", group)):
-                with Image.open(ROOT / g / key / "42.png") as im:
+                with Image.open(ROOT / g / key / f"{matches[0]}.png") as im:
                     pair.paste(im, (512 * i, 0))
             pair.save(out / f"{key}.png")
 
@@ -98,11 +137,36 @@ def compare(real, syn):
     )
 
 
+def saved_slots():
+    log = pd.read_csv(ROOT / "generation_log.csv", dtype={"key": str})
+    return {
+        (r.group, r.key, r.slot): r.seed
+        for r in log.itertuples()
+        if r.status == "saved"
+    }
+
+
+def feature_summaries(stats):
+    z = stats.set_index("descriptor").z
+    for name, columns in FEATURE_SETS.items():
+        values = z.loc[columns].dropna()
+        yield dict(
+            feature_set=name,
+            defined_z=len(values),
+            maz=values.abs().mean(),
+            rmsz=np.sqrt((values**2).mean()),
+        )
+
+
 def audit():
+    saved = saved_slots()
     rows = []
     for group, key in jobs():
-        for seed in SEEDS:
-            path = ROOT / group / key / f"{seed}.png"
+        for slot in SEEDS:
+            seed = saved.get((group, key, slot))
+            if seed is None:
+                continue
+            path = ROOT / group / key / f"{slot}.png"
             with Image.open(path) as im:
                 if im.size != (512, 512):
                     raise ValueError(path)
@@ -116,9 +180,15 @@ def audit():
                     **extract(path),
                 )
             )
+    missing = set(jobs()) - {(r["group"], r["key"]) for r in rows}
+    if missing:
+        warnings.warn(f"No accepted images for {missing}")
+    if not rows:
+        return
     syn = pd.DataFrame(rows)
     syn.to_csv(ROOT / "synthetic_features.csv", index=False)
     tests, summary, transfer, augmentation = [], [], [], []
+    breakdown = []
     for ds in CSV:
         real = real_data(ds)
         fitted = fit(real)
@@ -126,6 +196,16 @@ def audit():
             transfer.append(dict(group=group, **score(fitted, subset)))
             for key, cohort in subset.groupby("key"):
                 stats, metrics = compare(real[real.key == key], cohort)
+                breakdown.extend(
+                    dict(
+                        group=group,
+                        key=key,
+                        real_n=metrics["real_n"],
+                        synthetic_n=len(cohort),
+                        **row,
+                    )
+                    for row in feature_summaries(stats)
+                )
                 tests.append(stats.assign(group=group, key=key))
                 summary.append(dict(group=group, key=key, **metrics))
         # Exploratory only. The 24 generators have seen the RF holdout images.
@@ -156,6 +236,7 @@ def audit():
                                 **score(fit(data), real.iloc[test]),
                             )
                         )
+    pd.DataFrame(breakdown).to_csv(ROOT / "feature_set_summary.csv", index=False)
     pd.concat(tests).to_csv(ROOT / "two_sample.csv", index=False)
     pd.DataFrame(summary).to_csv(ROOT / "cohort_summary.csv", index=False)
     pd.DataFrame(transfer).to_csv(ROOT / "rf_transfer.csv", index=False)

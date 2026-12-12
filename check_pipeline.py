@@ -1,22 +1,84 @@
 """Small regression checks for the prepared workspace. No training or generation."""
 
+import hashlib
 import json
+import warnings
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import numpy as np
-import pandas as pd
 import torch
+from PIL import Image
+from skimage import measure
 from transformers import CLIPTokenizer
 
-from evaluate_synthetic import compare, real_data
-from features import NAMES, extract, fractal_dimension
+from evaluate_synthetic import compare, feature_summaries, real_data, screened_sample
+from features import (
+    HELDOUT_10,
+    NAMES,
+    ORIGINAL_61,
+    extract,
+    fractal_dimension,
+    geometry,
+)
 from run_all_24_loras import BASE, caption, jobs
-from run_ml_benchmarks import splits
+from run_ml_benchmarks import GROUPS, splits
 from structural import clean_latents, match_key, structural_loss
 
 
+def verify_reference():
+    # Normalize line endings and compare the original columns, including metadata,
+    # in stored row order with the SHA256 digests from commit d41dd0c.
+    for path, expected in json.loads(Path("reference_sha256.json").read_text()).items():
+        data = Path(path).read_bytes().replace(b"\r\n", b"\n")
+        if path.startswith("features_"):
+            data = b"".join(
+                b",".join(line.split(b",")[:64]) + b"\n" for line in data.splitlines()
+            )
+        assert hashlib.sha256(data).hexdigest() == expected, path
+
+
+def check_edges():
+    with TemporaryDirectory() as d:
+        path = Path(d) / "edge.png"
+        for value in (255, 0):
+            im = np.full((512, 512), value, np.uint8)
+            Image.fromarray(im).save(path)
+            row = extract(path)
+            assert np.isfinite(list(row.values())).all()
+            assert row["lcc_fraction"] == int(value == 0)
+    rng = np.random.default_rng(42)
+    for mask in [np.eye(16, dtype=bool), rng.random((64, 64)) < 0.25]:
+        regions = measure.regionprops(measure.label(mask, connectivity=2))
+        np.testing.assert_allclose(
+            geometry(mask),
+            [
+                np.mean([r.solidity for r in regions]),
+                np.mean(
+                    [r.axis_major_length / max(r.axis_minor_length, 1) for r in regions]
+                ),
+                max(r.area for r in regions) / mask.sum(),
+            ],
+        )
+    log = []
+    writer = SimpleNamespace(writerow=log.append)
+
+    def draw(seed):
+        return SimpleNamespace(nsfw_content_detected=[seed != 142], images=[seed])
+
+    assert screened_sample(draw, "test", "1", 42, writer) == 142
+    with warnings.catch_warnings(record=True) as caught:
+        assert screened_sample(draw, "test", "1", 43, writer) is None
+        assert caught and log[-1][-1] == "exhausted" and len(log) == 5
+
+
 def main():
+    verify_reference()
+    check_edges()
+    assert len(ORIGINAL_61) == 61 and len(HELDOUT_10) == 10
+    assert NAMES == ORIGINAL_61 + HELDOUT_10 and len(set(NAMES)) == 71
+    assert sorted(sum(list(GROUPS.values())[:5], [])) == sorted(NAMES)
     for mask, expected in [(np.zeros((512, 512)), 2), (np.full((512, 512), 255), 0)]:
         assert np.isclose(fractal_dimension(mask), expected)
     sparse = np.full((512, 512), 255)
@@ -28,7 +90,11 @@ def main():
     profiles = {}
     for ds, n in [("ds1", 3108), ("ds2", 5154)]:
         df = real_data(ds)
-        assert len(df) == n and len(NAMES) == 61 and np.isfinite(df[NAMES]).all().all()
+        assert (
+            len(df) == n
+            and list(df.columns[3:74]) == NAMES
+            and np.isfinite(df[NAMES]).all().all()
+        )
         assert df.fractal_dim.between(0, 2).all()
         profiles[ds] = json.loads(
             Path(f"concentration_baselines_{ds}.json").read_text()
@@ -54,6 +120,8 @@ def main():
                         )
                         assert np.all(np.diff(positions) == 1)
         tests, summary = compare(df, df)
+        parts = list(feature_summaries(tests))
+        assert [r["defined_z"] for r in parts] == [16, 10, 71]
         assert summary["maz"] == 0 and (tests.wasserstein == 0).all()
     for group, key in queue:
         text = tokenizer.decode(

@@ -11,7 +11,7 @@ from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader
 
-from features import CSV, LABELS, NAMES, ROOTS, prepare
+from features import CSV, LABELS, ORIGINAL_61, ROOTS, prepare
 from structural import ORDER, extract_differentiable_features
 
 
@@ -20,7 +20,7 @@ def assign(ds, df):
     for label, g in df.groupby("label"):
         tags = np.zeros(len(g), int)
         if ds == "ds1":
-            x = StandardScaler().fit_transform(g[NAMES])
+            x = StandardScaler().fit_transform(g[ORIGINAL_61])
             candidates = []
             for k in (2, 3):
                 ids = KMeans(k, n_init=10, random_state=42).fit_predict(x)

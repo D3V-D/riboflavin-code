@@ -5,6 +5,7 @@
 # =========================
 import re
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import cv2  # OpenCV for image reading and processing
@@ -49,7 +50,7 @@ for theta in [0, np.pi / 4, np.pi / 2, 3 * np.pi / 4]:
 ROOTS = dict(ds1="New_Riboflavin_Data", ds2="Riboflavin_NAOH_Water_Dilution")
 CSV = dict(ds1="features_ds1_naoh_512.csv", ds2="features_ds2_water_512.csv")
 LABELS = {"1": 1.0, "6": 6.25, "12.5": 12.5, "25": 25.0, "50": 50.0, "100": 100.0}
-NAMES = [
+ORIGINAL_61 = [
     "area_fraction",
     "edge_density",
     "num_clusters",
@@ -77,7 +78,95 @@ NAMES = [
     for f in (0.1, 0.3)
     for stat in ("mean", "std", "energy", "max", "skew")
 ]
+HELDOUT_10 = [
+    "solidity",
+    "aspect_ratio",
+    "lcc_fraction",
+    "euler_number",
+    "branch_density",
+    "lacunarity",
+    "orientation_coherence",
+    "laplacian_variance",
+    "high_freq_fft_ratio",
+    "lab_b_mean",
+]
+NAMES = ORIGINAL_61 + HELDOUT_10
 cv2.setNumThreads(1)
+
+
+@lru_cache(maxsize=8192)
+def hull_area(h, w, raw):
+    # Match skimage convex_image: expand each pixel by its four edge midpoints.
+    # Double the coordinates so OpenCV computes an integer convex hull.
+    mask = np.frombuffer(raw, np.bool_).reshape(h, w)
+    centers = np.argwhere(mask).astype(np.int32)
+    offsets = np.array([[1, 0], [-1, 0], [0, 1], [0, -1]], np.int32)
+    points = (2 * centers[:, None, :] + offsets).reshape(-1, 2)
+    hull = cv2.convexHull(points).reshape(-1, 2) / 2
+    return measure.grid_points_in_poly((h, w), hull).sum()
+
+
+def geometry(mask):
+    count, labels, stats, centers = cv2.connectedComponentsWithStats(
+        mask.astype(np.uint8), connectivity=8
+    )
+    if count == 1:
+        return 0.0, 0.0, 0.0
+    areas = stats[1:, 4].astype(float)
+    y, x = np.nonzero(mask)
+    ids = labels[y, x]
+    dx = x - centers[ids, 0]
+    dy = y - centers[ids, 1]
+    xx, yy, xy = [
+        np.bincount(ids, weights=v)[1:] / areas for v in (dx * dx, dy * dy, dx * dy)
+    ]
+    delta = np.hypot(xx - yy, 2 * xy)
+    major = np.sqrt(8 * (xx + yy + delta))
+    minor = np.sqrt(np.maximum(8 * (xx + yy - delta), 0))
+    hulls = areas.copy()
+    for i in np.flatnonzero(areas != stats[1:, 2] * stats[1:, 3]):
+        x, y, w, h, _ = stats[i + 1]
+        raw = (labels[y : y + h, x : x + w] == i + 1).tobytes()
+        compute = hull_area if h * w <= 1024 else hull_area.__wrapped__
+        hulls[i] = compute(h, w, raw)
+    return (
+        (areas / hulls).mean(),
+        (major / np.maximum(minor, 1.0)).mean(),
+        areas.max() / areas.sum(),
+    )
+
+
+def complementary(rgb, gray, mask, branches, length, magnitude):
+    """Complementary descriptors excluded from clustering and diffusion training."""
+    solidity, aspect, lcc = geometry(mask)
+    h, w = gray.shape
+    lac = []
+    for r in (8, 16, 32):
+        mass = mask.reshape(h // r, r, w // r, r).sum((1, 3))
+        lac.append(1 + mass.var() / (mass.mean() ** 2 + 1e-8))
+    gx = cv2.Sobel(gray, cv2.CV_64F, 1, 0)
+    gy = cv2.Sobel(gray, cv2.CV_64F, 0, 1)
+    xx, yy, xy = [cv2.GaussianBlur(v, (0, 0), 1.5) for v in (gx * gx, gy * gy, gx * gy)]
+    coherence = np.hypot(xx - yy, 2 * xy) / (xx + yy + 1e-8)
+    y, x = np.ogrid[:h, :w]
+    outer = (y - h // 2) ** 2 + (x - w // 2) ** 2 > (0.25 * min(h, w)) ** 2
+    power = magnitude**2
+    ratio = power[outer].sum() / power.sum() if power.any() else 0.0
+    b = cv2.cvtColor(np.asarray(rgb, dtype=np.float32) / 255, cv2.COLOR_RGB2LAB)[
+        :, :, 2
+    ]
+    return [
+        solidity,
+        aspect,
+        lcc,
+        measure.euler_number(mask, connectivity=2),
+        branches / max(length, 1.0),
+        np.mean(lac),
+        coherence.mean(),
+        cv2.Laplacian(gray, cv2.CV_64F).var(),
+        ratio,
+        (b[mask] if mask.any() else b).mean(dtype=float),
+    ]
 
 
 def prepare(path):
@@ -107,7 +196,8 @@ def box(x):
 
 
 def extract(path):
-    img = np.array(prepare(path).convert("L"))
+    rgb = prepare(path)
+    img = np.array(rgb.convert("L"))
     floating = img.astype(float)
     imgLow = img < THRES  # binary mask: all riboflavin structures
     imgHigh = img < CORE_THRES  # binary mask: only brightest regions
@@ -285,6 +375,9 @@ def extract(path):
     ]
 
     feature_vector.extend(gabor_features)
+    feature_vector.extend(
+        complementary(rgb, img, imgLow, num_branches, skeleton_length, magnitude)
+    )
 
     if not np.isfinite(feature_vector).all():
         raise ValueError(path)

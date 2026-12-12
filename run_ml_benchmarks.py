@@ -14,7 +14,21 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from features import CSV, NAMES
+from features import CSV, HELDOUT_10, NAMES, ORIGINAL_61
+
+GROUPS = {
+    "morphology_only": ORIGINAL_61[:5] + ORIGINAL_61[9:14] + HELDOUT_10[:5],
+    "texture_only": ORIGINAL_61[5:9]
+    + ORIGINAL_61[14:19]
+    + ORIGINAL_61[21:]
+    + ["laplacian_variance"],
+    "spatial_fractal_only": ["fractal_dim", "lacunarity", "orientation_coherence"],
+    "frequency_only": ["fft_energy", "high_freq_fft_ratio"],
+    "color_only": ["lab_b_mean"],
+    "original_61": ORIGINAL_61,
+    "new_10_only": HELDOUT_10,
+    "all_71": NAMES,
+}
 
 
 def splits(df, scheme):
@@ -32,8 +46,8 @@ def splits(df, scheme):
             yield np.setdiff1d(np.arange(len(df)), test), test
 
 
-def fit(train, model="RF"):
-    x = train[NAMES].to_numpy()
+def fit(train, model="RF", names=NAMES):
+    x = train[names].to_numpy()
     keep = (abs(x - x.mean(0)) <= 6 * x.std(0)).all(1)
     scaler = StandardScaler()
     x = scaler.fit_transform(x[keep])
@@ -52,9 +66,9 @@ def fit(train, model="RF"):
     return scaler, clf.fit(x, y.astype(str)), reg.fit(x, y)
 
 
-def score(fitted, test):
+def score(fitted, test, names=NAMES):
     scaler, clf, reg = fitted
-    x = scaler.transform(test[NAMES].to_numpy())
+    x = scaler.transform(test[names].to_numpy())
     y = test.label.to_numpy()
     c, r = clf.predict(x), reg.predict(x)
     return dict(
@@ -65,15 +79,57 @@ def score(fitted, test):
     )
 
 
+def importance(fitted, test, base):
+    """Average ten held-out permutations per column before computing SD across folds."""
+    scaler, clf, reg = fitted
+    x = scaler.transform(test[NAMES].to_numpy()).astype(np.float32)
+    y = test.label.to_numpy()
+    labels = y.astype(str)
+    rng = np.random.default_rng(42)
+    permutations = np.stack([rng.permutation(len(x)) for _ in range(10)])
+    # Batch predictions to amortize forest dispatch. Never mix test folds.
+    for start in range(0, len(NAMES), 5):
+        names = NAMES[start : start + 5]
+        batch = np.tile(x, (len(names), 10, 1, 1))
+        for i in range(len(names)):
+            j = start + i
+            batch[i, :, :, j] = x[permutations, j]
+        flat = batch.reshape(-1, len(NAMES))
+        pred = clf.predict(flat).reshape(len(names), 10, -1)
+        est = reg.predict(flat).reshape(len(names), 10, -1)
+        for name, c, r in zip(names, pred, est):
+            f1 = np.mean([f1_score(labels, v, average="macro") for v in c])
+            yield dict(
+                feature=name,
+                macro_f1_drop=base["macro_f1"] - f1,
+                mae_increase=np.mean(np.abs(r - y)) - base["mae"],
+            )
+
+
+def summarize(rows, keys):
+    summary = (
+        pd.DataFrame(rows)
+        .drop(columns="fold")
+        .groupby(keys, sort=False)
+        .agg(["mean", "std"])
+    )
+    summary.columns = ["_".join(c) for c in summary.columns]
+    return summary.reset_index()
+
+
 def main():
-    rows = []
+    rows, ablations, imp = [], [], []
     with threadpool_limits(1, user_api="blas"), threadpool_limits(4, user_api="openmp"):
         for ds, path in CSV.items():
             df = pd.read_csv(path)
+            assert np.isfinite(df[NAMES]).all().all()
             for scheme in ("stratified", "blocked"):
                 for i, (a, b) in enumerate(splits(df, scheme)):
+                    train, test = df.iloc[a], df.iloc[b]
+                    print(ds, scheme, i, flush=True)
                     for model in ("linear", "HGB", "RF"):
-                        metrics = score(fit(df.iloc[a], model), df.iloc[b])
+                        fitted = fit(train, model)
+                        metrics = score(fitted, test)
                         rows.append(
                             dict(
                                 dataset=ds,
@@ -83,16 +139,46 @@ def main():
                                 **metrics,
                             )
                         )
-                        print(rows[-1], flush=True)
-                        pd.DataFrame(rows).to_csv("benchmark_folds.csv", index=False)
-    summary = (
-        pd.DataFrame(rows)
-        .drop(columns="fold")
-        .groupby(["dataset", "scheme", "model"])
-        .agg(["mean", "std"])
+                        if scheme != "blocked" or model == "linear":
+                            continue
+                        if model == "RF":
+                            imp.extend(
+                                dict(dataset=ds, fold=i, **data)
+                                for data in importance(fitted, test, metrics)
+                            )
+                        for group, names in GROUPS.items():
+                            values = (
+                                metrics
+                                if group == "all_71"
+                                else score(fit(train, model, names), test, names)
+                            )
+                            ablations.append(
+                                dict(
+                                    dataset=ds,
+                                    group=group,
+                                    model=model,
+                                    fold=i,
+                                    **values,
+                                )
+                            )
+                    print("completed", len(rows), len(ablations), len(imp), flush=True)
+    pd.DataFrame(rows).to_csv("benchmark_folds.csv", index=False)
+    summarize(rows, ["dataset", "scheme", "model"]).to_csv(
+        "benchmark_summary.csv", index=False
     )
-    summary.columns = ["_".join(c) for c in summary.columns]
-    summary.to_csv("benchmark_summary.csv")
+    summarize(ablations, ["dataset", "group", "model"]).to_csv(
+        "ablation_summary.csv", index=False
+    )
+    ranking = summarize(imp, ["dataset", "feature"])
+    for metric in ["macro_f1_drop", "mae_increase"]:
+        ranking[metric + "_rank"] = (
+            ranking.groupby("dataset")[metric + "_mean"]
+            .rank(ascending=False, method="first")
+            .astype(int)
+        )
+    ranking.sort_values(["dataset", "macro_f1_drop_rank"]).to_csv(
+        "permutation_importance.csv", index=False
+    )
 
 
 if __name__ == "__main__":
