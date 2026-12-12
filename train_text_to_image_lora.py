@@ -65,117 +65,7 @@ check_min_version("0.39.0.dev0")
 
 logger = get_logger(__name__, log_level="INFO")
 
-#========CUSTOM IMPL================
-# =====================================================================
-# GLOBAL DIFFERENTIABLE EXTRACTION ENGINE
-# =====================================================================
-import torch
-import torch.nn.functional as F
-import math
-
-def extract_differentiable_features(img_tensor, device="cuda"):
-    """
-    Expects input shape: [1, 1, H, W], values normalized between 0.0 and 255.0.
-    Gradients flow back uninterruptedly through all features.
-    """
-    img = img_tensor.to(device).float()
-    _, _, H, W = img.shape
-    total_pixels = H * W
-    k = 0.5 # Sigmoid sharpness for soft thresholds
-    
-    # 1. Soft Thresholding Masks
-    mask_low = torch.sigmoid((100.0 - img) * k)
-    mask_high = torch.sigmoid((50.0 - img) * k)
-
-    # 2. Area & Edge Features
-    area_fraction = torch.sum(mask_low) / total_pixels
-    sobel_x = torch.tensor([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=torch.float32, device=device).view(1, 1, 3, 3)
-    sobel_y = torch.tensor([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], dtype=torch.float32, device=device).view(1, 1, 3, 3)
-    grad_x = F.conv2d(img, sobel_x, padding=1)
-    grad_y = F.conv2d(img, sobel_y, padding=1)
-    edge_magnitude = torch.sqrt(grad_x**2 + grad_y**2 + 1e-8)
-    soft_edges = torch.sigmoid((edge_magnitude - 30.0) * 0.2)
-    edge_density = torch.sum(soft_edges) / total_pixels
-
-    # 3. Connected Component Approximations
-    num_clusters = torch.sum(mask_high) / (mask_high.sum() / (torch.sum(mask_high * img) + 1e-5) + 1.0)
-    mean_cluster_area = torch.sum(mask_high) / (num_clusters + 1e-5)
-    
-    x_coords = torch.linspace(-1, 1, W, device=device).view(1, 1, 1, -1).expand_as(img)
-    y_coords = torch.linspace(-1, 1, H, device=device).view(1, 1, -1, 1).expand_as(img)
-    mu_x = torch.sum(mask_high * x_coords) / (torch.sum(mask_high) + 1e-5)
-    mu_y = torch.sum(mask_high * y_coords) / (torch.sum(mask_high) + 1e-5)
-    m20 = torch.sum(mask_high * (x_coords - mu_x)**2)
-    m02 = torch.sum(mask_high * (y_coords - mu_y)**2)
-    m11 = torch.sum(mask_high * (x_coords - mu_x) * (y_coords - mu_y))
-    common_term = torch.sqrt((m20 - m02)**2 + 4 * m11**2 + 1e-8)
-    mean_eccentricity = common_term / (m20 + m02 + common_term + 1e-8)
-
-    # 4. Intensity Statistics
-    eps = 1e-5
-    sum_mask = torch.sum(mask_low) + eps
-    mean_intensity = torch.sum(img * mask_low) / sum_mask
-    variance_intensity = torch.sum(((img - mean_intensity) ** 2) * mask_low) / sum_mask
-    std_intensity = torch.sqrt(variance_intensity + eps)
-    skew_intensity = torch.sum(((img - mean_intensity) / std_intensity) ** 3 * mask_low) / sum_mask
-    kurt_intensity = torch.sum(((img - mean_intensity) / std_intensity) ** 4 * mask_low) / sum_mask - 3.0
-
-    # 5. Skeletonization (Soft Min Pooling)
-    thinned = mask_low
-    for _ in range(3):
-        thinned = -F.max_pool2d(-thinned, kernel_size=3, stride=1, padding=1)
-    skeleton_length = torch.sum(thinned)
-    neighbor_kernel = torch.ones((1, 1, 3, 3), device=device)
-    neighbor_kernel[0, 0, 1, 1] = 0.0
-    neighbor_count = F.conv2d(thinned, neighbor_kernel, padding=1) * thinned
-    num_endpoints = torch.sum(torch.sigmoid((1.5 - torch.abs(neighbor_count - 1.0)) * 5.0))
-    num_branches = torch.sum(torch.sigmoid((neighbor_count - 2.5) * 5.0))
-
-    # 6. Distance Transform (Soft Multi-scale Erosion)
-    dist_map = torch.zeros_like(img)
-    temp = mask_low
-    for _ in range(1, 8):
-        temp = -F.max_pool2d(-temp, kernel_size=3, stride=1, padding=1)
-        dist_map += temp
-    mean_thickness = torch.sum(dist_map * mask_low) / sum_mask
-    max_thickness = torch.max(dist_map)
-
-    # 7. Local Variance Texture Filter
-    mean_kernel_15 = torch.ones((1, 1, 15, 15), device=device) / 225.0
-    local_mean = F.conv2d(img, mean_kernel_15, padding=7)
-    local_sq_mean = F.conv2d(img**2, mean_kernel_15, padding=7)
-    local_std = torch.sqrt(torch.clamp(local_sq_mean - local_mean**2, min=1e-8))
-    mean_local_std = torch.mean(local_std)
-    std_local_std = torch.std(local_std)
-
-    # 8. Box-Counting Fractal Dimension
-    counts = []
-    sizes = [2, 4, 8, 16]
-    for size in sizes:
-        downsampled = F.interpolate(mask_low, size=(H // size, W // size), mode='bilinear', align_corners=False)
-        counts.append(torch.sum(downsampled))
-    x_log = torch.tensor([math.log(s) for s in sizes], device=device)
-    y_log = torch.stack([torch.log(c + 1e-5) for c in counts])
-    x_mean = torch.mean(x_log)
-    y_mean = torch.mean(y_log)
-    slope = torch.sum((x_log - x_mean) * (y_log - y_mean)) / torch.sum((x_log - x_mean) ** 2)
-    fractal_dim = -slope
-
-    # 9. FFT Frequency Spectrum
-    fft_dims = torch.fft.fft2(img.squeeze(1))
-    fft_shifted = torch.fft.fftshift(fft_dims)
-    fft_magnitude = torch.log(torch.abs(fft_shifted) + 1.0)
-    fft_energy = torch.mean(fft_magnitude)
-
-    # Assemble Output Tensors
-    core_features = torch.stack([
-        area_fraction, edge_density, num_clusters, mean_cluster_area, mean_eccentricity,
-        mean_intensity, std_intensity, skew_intensity, kurt_intensity, skeleton_length,
-        num_branches, num_endpoints, mean_thickness, max_thickness, 
-        mean_local_std, std_local_std, fractal_dim, fft_energy
-    ])
-    return core_features
-#========END CUSTOM=================
+from structural import structural_loss
 
 def save_model_card(
     repo_id: str,
@@ -544,6 +434,11 @@ def parse_args():
         help="The image interpolation method to use for resizing images.",
     )
 
+    parser.add_argument("--structural_loss_weight", type=float, default=0.15)
+    parser.add_argument("--structural_loss_max_timestep", type=int, default=500)
+    parser.add_argument("--baselines_path", type=Path)
+    parser.add_argument("--cohort_key")
+    parser.add_argument("--audit_steps", action="store_true")
     args = parser.parse_args()
     env_local_rank = int(os.environ.get("LOCAL_RANK", -1))
     if env_local_rank != -1 and env_local_rank != args.local_rank:
@@ -576,7 +471,7 @@ def main():
     accelerator = Accelerator(
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         mixed_precision=args.mixed_precision,
-        log_with=args.report_to,
+        log_with=None if args.report_to == "none" else args.report_to,
         project_config=accelerator_project_config,
     )
 
@@ -608,15 +503,11 @@ def main():
     # INSERTION 2: LOAD PRE-CALCULATED LAB STATS TARGETS
     # =====================================================================
     import json
-    baseline_path = "concentration_baselines.json"
-    if os.path.exists(baseline_path):
-        with open(baseline_path, 'r') as f:
-            global LAB_PROFILES
-            LAB_PROFILES = json.load(f)
-        logger.info(f"✓ Successfully loaded global reference metrics for keys: {list(LAB_PROFILES.keys())}")
-    else:
-        raise FileNotFoundError(f"CRITICAL: {baseline_path} missing from work directory!")
-    # =======================================================================
+    profiles = {}
+    if args.structural_loss_weight:
+        if args.baselines_path is None:
+            raise ValueError("--baselines_path required for constrained training")
+        profiles = json.loads(args.baselines_path.read_text())
 
     # Handle the repository creation
     if accelerator.is_main_process:
@@ -685,7 +576,7 @@ def main():
         else:
             raise ValueError("xformers is not available. Make sure it is installed correctly")
 
-    lora_layers = filter(lambda p: p.requires_grad, unet.parameters())
+    lora_layers = [p for p in unet.parameters() if p.requires_grad]
 
     if args.gradient_checkpointing:
         unet.enable_gradient_checkpointing()
@@ -726,7 +617,10 @@ def main():
 
     # In distributed training, the load_dataset function guarantees that only one local process can concurrently
     # download the dataset.
-    if args.dataset_name is not None:
+    if args.cohort_key:
+        from run_all_24_loras import cohort_dataset
+        dataset = {"train": cohort_dataset(args.train_data_dir, args.cohort_key)}
+    elif args.dataset_name is not None:
         # Downloading and loading a dataset from the hub.
         dataset = load_dataset(
             args.dataset_name,
@@ -812,7 +706,14 @@ def main():
         return model
 
     def preprocess_train(examples):
-        images = [image.convert("RGB") for image in examples[image_column]]
+        if args.cohort_key:
+            from features import prepare
+            from PIL import Image
+            images = [prepare(path) for path in examples[image_column]]
+            images = [im if op == 0 else im.transpose(Image.Transpose(op-1))
+                      for im, op in zip(images, examples["transform"])]
+        else:
+            images = [image.convert("RGB") for image in examples[image_column]]
         examples["pixel_values"] = [train_transforms(image) for image in images]
         examples["input_ids"] = tokenize_captions(examples)
         return examples
@@ -974,6 +875,8 @@ def main():
     else:
         initial_global_step = 0
 
+    import time
+    audit_start = time.perf_counter()
     progress_bar = tqdm(
         range(0, args.max_train_steps),
         initial=initial_global_step,
@@ -1045,136 +948,16 @@ def main():
                     loss = loss.mean(dim=list(range(1, len(loss.shape)))) * mse_loss_weights
                     loss = loss.mean()
 
-               # =====================================================================
-                # INSERTION 3: ONLINE REWARD STRUCTURAL LOSS DEVIATION (MULTI-MORPHOLOGY)
-                # =====================================================================
-                import re
-
-                target_profile_key = None
-                flat_captions = []
-                
-                # 1. Fall back to decoding tokenized IDs if raw text strings were cleared
-                if "text" in batch and batch["text"]:
-                    raw_text_data = batch["text"]
-                    if isinstance(raw_text_data, str):
-                        flat_captions = [raw_text_data]
-                    elif isinstance(raw_text_data, list):
-                        flat_captions = [str(t) for t in raw_text_data]
-                elif "input_ids" in batch:
-                    try:
-                        # Decode the first token stack in the batch back to a text string safely
-                        decoded_text = tokenizer.decode(batch["input_ids"][0], skip_special_tokens=True)
-                        flat_captions = [decoded_text]
-                    except Exception as e:
-                        flat_captions = []
-                
-                # 2. Parse target profile key using token-space insulated regular expressions
-                for caption_text in flat_captions:
-                    if target_profile_key:
-                        break 
-                        
-                    for valid_key in LAB_PROFILES.keys():
-                        # Split key into concentration and type (e.g., "12.5_type_1" -> "12.5", 1)
-                        if "_type_" in valid_key:
-                            k_conc, k_type = valid_key.split("_type_")
-                            target_type = int(k_type)
-                        else:
-                            k_conc = valid_key
-                            target_type = None
-                        
-                        # Extracts float/int values safely from text like "concentration 1" or "concentration 12.5"
-                        match_conc = re.search(r"concentration\s+([0-9.]+)", caption_text)
-                        # Matches token-padded text like "type _ 0" as well as standard "type_0"
-                        match_type = re.search(r"type\s*_\s*(\d+)", caption_text)
-                        
-                        if match_conc:
-                            extracted_conc = float(match_conc.group(1))
-                            
-                            # Use floating point comparison threshold to check concentration equivalence
-                            if abs(extracted_conc - float(k_conc)) < 1e-5:
-                                if target_type is not None:
-                                    if match_type and int(match_type.group(1)) == target_type:
-                                        target_profile_key = valid_key
-                                        break
-                                else:
-                                    target_profile_key = valid_key
-                                    break
-                
-                # Robust Safety Net fallback assignment
-                if not target_profile_key:
-                    if accelerator.is_main_process and global_step % 200 == 0:
-                        logger.warning(f"⚠️ Unable to parse batch caption profile. Decoded text was: '{flat_captions}'. Defaulting tracker.")
-                    target_profile_key = list(LAB_PROFILES.keys())[0]
-
-                
-                
-                # Assign the exact verified baseline profile matching this specific mutation step
-                baselines = LAB_PROFILES[target_profile_key]
-                
-                # YOUR UPDATED CSV HEADERS (Maps index vector alignments perfectly to tracking functions)
-                feature_order = [
-                    "area_fraction", "edge_density", "num_clusters", "mean_cluster_area", "mean_eccentricity",
-                    "mean_intensity", "std_intensity", "skew", "kurtosis", "skeleton_length",
-                    "skeleton_branches", "skeleton_endpoints", "mean_thickness", "max_thickness", 
-                    "mean_local_std", "std_local_std", "fractal_dim", "fft_energy"
-                ]
-                        
-                # B. Decode latent vectors to live GPU pixel maps
-                clean_latents_guess = (latents - model_pred) / vae.config.scaling_factor
-                decoded_images = vae.decode(clean_latents_guess.to(weight_dtype)).sample
-                
-                # Rescale VAE output range cleanly to standard [0.0, 255.0] bounds
-                processed_imgs = torch.clamp((decoded_images + 1.0) / 2.0 * 255.0, 0.0, 255.0)
-                if processed_imgs.shape[1] == 3:
-                    processed_imgs = processed_imgs.mean(dim=1, keepdim=True) # Grayscale compression
-
-                # C. Extract metrics on-the-fly and compute cumulative structural deviation
-                loss_structural_deviation = 0.0
-                for single_img in processed_imgs:
-                    gen_feature_vector = extract_differentiable_features(single_img.unsqueeze(0), device=accelerator.device)
-                    
-                    total_squared_z_score = 0.0
-                    for idx, feature_name in enumerate(feature_order):
-                        if feature_name in baselines:
-                            target_mean = baselines[feature_name]["mean"]
-                            target_std = baselines[feature_name]["std"] if baselines[feature_name]["std"] > 0 else 1.0
-                            
-                            z_score = (gen_feature_vector[idx] - target_mean) / target_std
-                            
-                            # SOFT CLAMPING: Prevent training blowups from single anomalous calculations
-                            squared_z = z_score ** 2
-                            if squared_z > 16.0:  # Beyond 4 standard deviations
-                                squared_z = 16.0 + torch.sqrt(squared_z - 16.0)
-                                
-                            total_squared_z_score += squared_z
-                    
-                    loss_structural_deviation += (total_squared_z_score / len(feature_order))
-
-                # 2. DYNAMIC LOSS BALANCE RE-PARAMETERIZATION
-                avg_structural = loss_structural_deviation / len(processed_imgs)
-                base_pixel_val = loss.detach().item()
-                
-                # Target optimization constraint contribution: 15% weight of tracking losses
-                target_contribution = base_pixel_val * 0.15
-                
-                # Dynamically balance multiplier scale outputs
-                if avg_structural > 0:
-                    dynamic_lambda = target_contribution / (avg_structural + 1e-5)
-                else:
-                    dynamic_lambda = 0.0
-                # REMOVE IF CONSTRAINED V
-                #dynamic_lambda = 0.0
-                # Fix parameterization bounds based on new data to protect early training steps
-                dynamic_lambda = torch.clamp(torch.tensor(dynamic_lambda), min=0.0, max=0.10)
-
-                # Track values for logs
-                weighted_structural_loss = dynamic_lambda * avg_structural
-                base_pixel_loss_detached = base_pixel_val
-                weighted_structural_loss_detached = weighted_structural_loss.item()
-
-                # Merge updated reward structures with traditional diffusion loss weights
-                loss = loss + weighted_structural_loss.to(loss.device)
-                # =====================================================================
+                pixel = loss.detach()
+                penalty = loss.new_zeros(())
+                if args.structural_loss_weight:
+                    captions = tokenizer.batch_decode(batch["input_ids"], skip_special_tokens=True)
+                    penalty = args.structural_loss_weight * structural_loss(
+                        vae, noise_scheduler, noisy_latents, model_pred, timesteps,
+                        captions, profiles, args.structural_loss_max_timestep)
+                    loss = loss + penalty
+                if not torch.isfinite(loss):
+                    raise FloatingPointError("Nonfinite training loss")
 
                 # Gather the losses across all processes for logging (if we use distributed training).
                 avg_loss = accelerator.gather(loss.repeat(args.train_batch_size)).mean()
@@ -1184,7 +967,9 @@ def main():
                 accelerator.backward(loss)
                 if accelerator.sync_gradients:
                     params_to_clip = lora_layers
-                    accelerator.clip_grad_norm_(params_to_clip, args.max_grad_norm)
+                    norm = accelerator.clip_grad_norm_(params_to_clip, args.max_grad_norm)
+                    if not torch.isfinite(norm):
+                        raise FloatingPointError("Nonfinite gradient norm")
                 optimizer.step()
                 lr_scheduler.step()
                 optimizer.zero_grad()
@@ -1223,25 +1008,14 @@ def main():
 
                         logger.info(f"Saved state to {save_path}")
 
-            logs = {
-                "loss": loss.detach().item(),
-                "lr": lr_scheduler.get_last_lr()[0],
-                "str_l": weighted_structural_loss_detached,
-                "lam": dynamic_lambda.item()
-            }
-            
+            logs = dict(loss=loss.item(), pixel=pixel.item(), structural=penalty.item())
             progress_bar.set_postfix(**logs)
-
-            if global_step % 100 == 0:
-                    current_total_loss = loss.detach().item()
-                    
-                    accelerator.print(
-                        f"Step: {global_step}/{args.max_train_steps} | "
-                        f"Total Loss: {current_total_loss:.4f} | "
-                        f"Pixel Match: {base_pixel_loss_detached:.4f} | "
-                        f"Structural Dev (Weighted): {weighted_structural_loss_detached:.4f} | "
-                        f"Dynamic Lambda: {dynamic_lambda.item():.6f}"
-                    )
+            if args.audit_steps and accelerator.sync_gradients:
+                torch.cuda.synchronize()
+                print(json.dumps(dict(step=global_step, t=timesteps.tolist(), grad=norm.item(),
+                    seconds=time.perf_counter()-audit_start,
+                    peak_reserved=torch.cuda.max_memory_reserved(),
+                    peak_allocated=torch.cuda.max_memory_allocated(), **logs)), flush=True)
 
             if global_step >= args.max_train_steps:
                 break

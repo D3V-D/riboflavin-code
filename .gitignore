@@ -44,3 +44,8 @@ Data/
 
 # Ignore large generated dashboards (if not source code)
 *.html
+checkpoint-*/
+generated_images/
+jcim_models/
+*.log
+__pycache__/
