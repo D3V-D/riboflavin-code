@@ -1,34 +1,27 @@
 \documentclass[11pt,letterpaper]{article}
-\usepackage[margin=0.91in,headheight=14pt,headsep=14pt,footskip=30pt]{geometry}
+\usepackage[margin=2.2cm]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{mathptmx,helvet,amsmath,graphicx,booktabs,tabularx,array,xcolor,caption,fancyhdr,microtype}
+\usepackage{mathptmx,amsmath,graphicx,booktabs,tabularx,array,microtype,caption}
 \usepackage[hyphens]{url}
-\usepackage{hyperref}
-\definecolor{ink}{HTML}{143247}
-\definecolor{teal}{HTML}{006E69}
-\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal,pdftitle={Morphological Fidelity and Domain Dependence of Diffusion-Generated Crystal Micrographs}}
+\usepackage[hidelinks]{hyperref}
 \renewcommand{\ttdefault}{lmtt}
 \urlstyle{same}
-\captionsetup{hypcap=false,font=small,labelfont={sf,bf,color=teal},labelsep=period,justification=raggedright,singlelinecheck=false,skip=5pt}
+\captionsetup{hypcap=false,skip=6pt}
 \newcommand{\W}{\ensuremath{W_1^*}}
 \newcommand{\sd}[2]{\ensuremath{#1\,{\pm}\,#2}}
 \newcommand{\ttl}{Morphological Fidelity and Domain Dependence of Diffusion-Generated Crystal Micrographs}
-\newcommand{\authors}{Deven Dangi$^{1}$, Therese Fontes-Comber$^{1}$, Sanam Pudasaini$^{2}$, Anuj Srivastava$^{3}$, and Beni Dangi$^{2,*}$}
-\newcommand{\front}[1]{{\sffamily\color{teal}\bfseries\small #1\par}\vspace{5pt}
-{\raggedright\sffamily\color{ink}\bfseries\fontsize{20}{23}\selectfont\ttl\par}\vspace{6pt}
-{\large\authors\par}\vspace{3pt}
-{\small $^1$University of Florida \quad $^2$Florida A\&M University \quad $^3$Johns Hopkins University\\
-$^*$Correspondence to \href{mailto:beni.dangi@famu.edu}{beni.dangi@famu.edu}\par}
-\vspace{5pt}\hrule\vspace{5pt}}
-\newcommand{\sect}[1]{\par\addvspace{9pt}{\raggedright\sffamily\large\bfseries\color{ink}#1\par}\nobreak\smallskip}
-\newcommand{\sub}[1]{\par\addvspace{6pt}{\sffamily\bfseries\color{teal}#1\par}\nobreak}
-\newcommand{\fig}[3]{\par\medskip\begin{minipage}{\linewidth}\centering\includegraphics[width=#1\linewidth]{figures/#2.pdf}\captionof{figure}{#3}\end{minipage}\par\medskip}
-\newcommand{\tab}[2]{\par\medskip\begin{minipage}{\linewidth}\captionof{table}{#1}\small\centering\renewcommand{\arraystretch}{1.17}#2\end{minipage}\par\medskip}
-\newcommand{\p}{\par\smallskip}
+\author{Deven Dangi$^{1}$, Therese Fontes-Comber$^{1}$, Sanam Pudasaini$^{2}$, Anuj Srivastava$^{3}$, Beni Dangi$^{2,*}$\\[3pt]
+\small $^1$University of Florida \quad $^2$Florida A\&M University \quad $^3$Johns Hopkins University\\
+\small $^*$Corresponding author: \href{mailto:beni.dangi@famu.edu}{beni.dangi@famu.edu}}
+\date{December 2026}
+\newcommand{\fig}[3]{\par\medskip\begin{minipage}{\linewidth}\centering
+\includegraphics[width=#1\linewidth]{figures/#2.pdf}
+\captionof{figure}{#3}\end{minipage}\par\medskip}
+\newcommand{\tab}[2]{\par\medskip\begin{minipage}{\linewidth}\centering
+\captionof{table}{#1}\smallskip\small\renewcommand{\arraystretch}{1.09}#2\end{minipage}\par\medskip}
+\clubpenalty=10000\widowpenalty=10000
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.45em plus 1pt minus 1pt}
+\setlength{\emergencystretch}{1.2em}
+\raggedbottom
 \newcommand{\linkrepo}{\href{https://github.com/D3V-D/riboflavin-code/tree/292e82e4003a11eab8edc0b772c9b264710190b7}{D3V-D/riboflavin-code, revision 292e82e}}
-\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\sffamily\color{ink}Dangi et al.}\fancyhead[R]{\small\sffamily\color{ink}Diffusion-generated crystal micrographs}
-\fancyfoot[C]{\small\sffamily\thepage}
-\renewcommand{\headrulewidth}{.25pt}
-\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
-\linespread{1.045}\raggedbottom\setlength{\emergencystretch}{1.2em}
-
