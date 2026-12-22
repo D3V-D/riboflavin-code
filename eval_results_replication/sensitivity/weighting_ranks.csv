@@ -1,0 +1,11 @@
+ds,group,training_seed,W_family,W_flat63,W_without_color,W_heldout,W_structure,W_71
+ds1,ds1_dynamic_0,42,4.0,4.0,4.0,4.0,4.0,4.0
+ds1,ds1_dynamic_005,42,2.0,2.0,2.0,2.0,1.0,2.0
+ds1,ds1_fixed_0,42,5.0,5.0,5.0,5.0,5.0,5.0
+ds1,ds1_unconstrained_0,42,3.0,3.0,3.0,3.0,3.0,3.0
+ds1,ds1_unconstrained_005,42,1.0,1.0,1.0,1.0,2.0,1.0
+ds2,ds2_dynamic_0,42,3.0,3.0,4.0,3.0,4.0,4.0
+ds2,ds2_dynamic_005,42,1.0,1.0,1.0,1.0,1.0,1.0
+ds2,ds2_fixed_0,42,5.0,5.0,5.0,5.0,5.0,5.0
+ds2,ds2_unconstrained_0,42,4.0,4.0,3.0,4.0,3.0,3.0
+ds2,ds2_unconstrained_005,42,2.0,2.0,2.0,2.0,2.0,2.0

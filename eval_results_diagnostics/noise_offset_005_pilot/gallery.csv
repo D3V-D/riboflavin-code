@@ -1,0 +1,13 @@
+ds,key,seed,real,base
+ds1,50_type_0,42,New_Riboflavin_Data/50/Capture_474.bmp,generated_images_v2/ds1_constrained/50_type_0/42.png
+ds1,50_type_0,43,New_Riboflavin_Data/50/Capture_272.bmp,generated_images_v2/ds1_constrained/50_type_0/43.png
+ds1,50_type_0,44,New_Riboflavin_Data/50/Capture_512.bmp,generated_images_v2/ds1_constrained/50_type_0/44.png
+ds1,50_type_1,42,New_Riboflavin_Data/50/Capture_329.bmp,generated_images_v2/ds1_constrained/50_type_1/42.png
+ds1,50_type_1,43,New_Riboflavin_Data/50/Capture_554.bmp,generated_images_v2/ds1_constrained/50_type_1/43.png
+ds1,50_type_1,44,New_Riboflavin_Data/50/Capture_460.bmp,generated_images_v2/ds1_constrained/50_type_1/44.png
+ds2,1,42,Riboflavin_NAOH_Water_Dilution/1/Capture_1288.bmp,generated_images_v2/ds2_constrained/1/42.png
+ds2,1,43,Riboflavin_NAOH_Water_Dilution/1/Capture_1171.bmp,generated_images_v2/ds2_constrained/1/43.png
+ds2,1,44,Riboflavin_NAOH_Water_Dilution/1/Capture_1619.bmp,generated_images_v2/ds2_constrained/1/44.png
+ds2,50,42,Riboflavin_NAOH_Water_Dilution/50/Capture_730.bmp,generated_images_v2/ds2_constrained/50/42.png
+ds2,50,43,Riboflavin_NAOH_Water_Dilution/50/Capture_564.bmp,generated_images_v2/ds2_constrained/50/43.png
+ds2,50,44,Riboflavin_NAOH_Water_Dilution/50/Capture_495.bmp,generated_images_v2/ds2_constrained/50/44.png

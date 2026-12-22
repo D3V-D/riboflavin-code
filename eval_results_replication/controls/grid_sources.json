@@ -1,0 +1,34 @@
+[
+  [
+    "external_phase2/Data/fields/needle_0.1/c5dbbdb4317d924a906bcf4402088db75acc890b28cc096cba5d1fbf595fad07.png",
+    "external_phase2/anchors/visuals/needle_0.1.png",
+    "external_phase2/Data/generated/unconstrained_0/needle_0.1/42.png",
+    "external_phase2/Data/generated/dynamic_0/needle_0.1/42.png",
+    "external_phase2/Data/generated/unconstrained_005/needle_0.1/42.png",
+    "external_phase2/Data/generated/dynamic_005/needle_0.1/42.png"
+  ],
+  [
+    "external_phase2/Data/fields/needle_5/4bfb7000f128f95b23e2b53cf5e84bdc4a0ab5ca3500a130f748a5972f38088a.png",
+    "external_phase2/anchors/visuals/needle_5.png",
+    "external_phase2/Data/generated/unconstrained_0/needle_5/42.png",
+    "external_phase2/Data/generated/dynamic_0/needle_5/42.png",
+    "external_phase2/Data/generated/unconstrained_005/needle_5/42.png",
+    "external_phase2/Data/generated/dynamic_005/needle_5/42.png"
+  ],
+  [
+    "external_phase2/Data/fields/with_impurity/863b1d5e3862fbb87dce83b12497bfd513a90066e0cd765536d15d8f6af95b83.png",
+    "external_phase2/anchors/visuals/with_impurity.png",
+    "external_phase2/Data/generated/unconstrained_0/with_impurity/42.png",
+    "external_phase2/Data/generated/dynamic_0/with_impurity/42.png",
+    "external_phase2/Data/generated/unconstrained_005/with_impurity/42.png",
+    "external_phase2/Data/generated/dynamic_005/with_impurity/42.png"
+  ],
+  [
+    "external_phase2/Data/fields/without_impurity/f032663130e97dffeca2a046a641cb32fb7edd7e65f531c25a3cd75bea5009f6.png",
+    "external_phase2/anchors/visuals/without_impurity.png",
+    "external_phase2/Data/generated/unconstrained_0/without_impurity/42.png",
+    "external_phase2/Data/generated/dynamic_0/without_impurity/42.png",
+    "external_phase2/Data/generated/unconstrained_005/without_impurity/42.png",
+    "external_phase2/Data/generated/dynamic_005/without_impurity/42.png"
+  ]
+]
