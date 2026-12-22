@@ -1,0 +1,6 @@
+*.pdf binary
+*.xlsx binary
+*.zip binary
+build.py text eol=crlf
+Review_order.md text eol=crlf
+Source_index.csv text eol=crlf

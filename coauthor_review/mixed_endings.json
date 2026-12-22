@@ -1,0 +1,231 @@
+{
+  "eval_results_diagnostics/blocked.py": [
+    38
+  ],
+  "eval_results_diagnostics/brightness.py": [
+    20
+  ],
+  "eval_results_diagnostics/cfg_sweep/analyze.py": [
+    52
+  ],
+  "eval_results_diagnostics/cfg_sweep/generate.py": [
+    47
+  ],
+  "eval_results_diagnostics/common.py": [
+    45
+  ],
+  "eval_results_diagnostics/ds1_offset_shift/diagnose.py": [
+    72
+  ],
+  "eval_results_diagnostics/light.py": [
+    27
+  ],
+  "eval_results_diagnostics/noise_offset_005_pilot/compare.py": [
+    69
+  ],
+  "eval_results_diagnostics/noise_offset_005_pilot/pilot.py": [
+    39
+  ],
+  "eval_results_diagnostics/noise_offset_pilot/compare.py": [
+    57
+  ],
+  "eval_results_diagnostics/noise_offset_pilot/pilot.py": [
+    28
+  ],
+  "eval_results_diagnostics/phase1_rng_ckpt_scale/generate.py": [
+    55
+  ],
+  "eval_results_diagnostics/phase1_rng_ckpt_scale/train.py": [
+    50
+  ],
+  "eval_results_diagnostics/reference.py": [
+    13
+  ],
+  "eval_results_diagnostics/report.py": [
+    26
+  ],
+  "eval_results_diagnostics/summary.py": [
+    50
+  ],
+  "eval_results_diagnostics/transfer.py": [
+    30
+  ],
+  "eval_results_diagnostics/vae.py": [
+    45
+  ],
+  "eval_results_final_audit/audit.py": [
+    117
+  ],
+  "eval_results_final_audit/neighbors.py": [
+    45
+  ],
+  "eval_results_final_audit/report.py": [
+    55
+  ],
+  "eval_results_physics_feasibility/check_light.py": [
+    14
+  ],
+  "eval_results_physics_feasibility/controls.py": [
+    46
+  ],
+  "eval_results_physics_feasibility/evaluate.py": [
+    57
+  ],
+  "eval_results_physics_feasibility/gradient.py": [
+    34
+  ],
+  "eval_results_physics_feasibility/report.py": [
+    44
+  ],
+  "eval_results_physics_feasibility/spatial.py": [
+    80,
+    81
+  ],
+  "eval_results_physics_pilot/evaluate.py": [
+    69,
+    70
+  ],
+  "eval_results_physics_pilot/generate.py": [
+    27
+  ],
+  "eval_results_physics_pilot/grad_balanced/analysis/analyze.py": [
+    50
+  ],
+  "eval_results_physics_pilot/grad_balanced/balance.py": [
+    73
+  ],
+  "eval_results_physics_pilot/grad_diag/summary.py": [
+    39
+  ],
+  "eval_results_physics_pilot/local_audit/extract_local.py": [
+    85
+  ],
+  "eval_results_physics_pilot/local_audit/maps.py": [
+    24
+  ],
+  "eval_results_physics_pilot/local_audit/score.py": [
+    68
+  ],
+  "eval_results_physics_pilot/visual_review/sample.py": [
+    11
+  ],
+  "external_inspection/audit.py": [
+    51
+  ],
+  "external_inspection/bench.py": [
+    51,
+    52
+  ],
+  "external_inspection/check.py": [
+    6
+  ],
+  "external_inspection/crc_scan.py": [
+    18
+  ],
+  "external_inspection/download.py": [
+    33,
+    34
+  ],
+  "external_inspection/examples.py": [
+    7
+  ],
+  "external_inspection/listing.py": [
+    6
+  ],
+  "external_inspection/maps.py": [
+    18
+  ],
+  "external_inspection/sample.py": [
+    10
+  ],
+  "external_phase2/analysis/analyze.py": [
+    60
+  ],
+  "external_phase2/analysis/checks.py": [
+    15
+  ],
+  "external_phase2/anchors/examples.py": [
+    25,
+    26
+  ],
+  "external_phase2/anchors/reconstruct.py": [
+    31
+  ],
+  "external_phase2/anchors/score.py": [
+    38
+  ],
+  "external_phase2/anchors/sensitivity.py": [
+    7
+  ],
+  "external_phase2/calibrate_fields.py": [
+    44
+  ],
+  "external_phase2/check.py": [
+    21
+  ],
+  "external_phase2/config_external.py": [
+    24
+  ],
+  "external_phase2/fields.py": [
+    35
+  ],
+  "external_phase2/overlays.py": [
+    9
+  ],
+  "external_phase2/train.py": [
+    6
+  ],
+  "final_controls.py": [
+    114
+  ],
+  "final_metrics.py": [
+    126
+  ],
+  "final_replicate.py": [
+    51
+  ],
+  "jcim_review/verify_dilution.py": [
+    56
+  ],
+  "jcim_review/verify_threshold.py": [
+    32
+  ],
+  "jcim_revision/check_results.py": [
+    43
+  ],
+  "jcim_revision/figures.py": [
+    109
+  ],
+  "jcim_revision/predict.py": [
+    23
+  ],
+  "pi_figures/package.py": [
+    29
+  ],
+  "pi_figures/predict.py": [
+    22
+  ],
+  "polarity_pilot/audit.py": [
+    36
+  ],
+  "polarity_pilot/evaluate.py": [
+    45
+  ],
+  "polarity_pilot/pilot.py": [
+    78
+  ],
+  "polarity_pilot/trainer.py": [
+    12
+  ],
+  "run_and_eval_offset0025_pilot.py": [
+    165
+  ],
+  "run_and_eval_offset005.py": [
+    172,
+    277
+  ],
+  "run_overnight_phase2.py": [
+    180,
+    349
+  ]
+}
