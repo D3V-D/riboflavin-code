@@ -1,0 +1,158 @@
+\input{style}
+\begin{document}
+\thispagestyle{plain}
+\front{RESEARCH ARTICLE}
+\sect{Abstract}
+A synthetic micrograph can preserve the appearance of a crystalline deposit while losing variation that distinguishes experimental samples. We tested how well latent diffusion reproduces this variation in 8,262 riboflavin micrographs collected at six nominal stock dilutions. We sampled droplet interiors in a NaOH dilution series and peripheral rings in a water dilution series. Random forests trained on 63 image descriptors classified the six dilutions with 87.5\% and 94.8\% accuracy under capture-order blocking. We trained 108 low-rank adapters for Stable Diffusion v1.5 across 18 cohorts, two objectives, and three training seeds, then evaluated 10,800 generated fields. With standard denoising, generated foreground coverage retained 43\% of the real within-cohort standard deviation in interiors and 93\% at ring margins. Adding a differentiable structural penalty increased the mean family-balanced standardized Wasserstein distance from 0.745 to 0.792 in interiors and changed it little at ring margins (0.630 to 0.627). Spatial and frequency texture showed the largest discrepancies in both protocols. In external needle micrographs, substantial descriptor shifts also arose during frozen autoencoder reconstruction alone. These findings support evaluating the spread and texture of generated microscopy fields alongside their ability to preserve class information.
+
+\textbf{Keywords}\quad crystallization microscopy, riboflavin, latent diffusion, low-rank adaptation, image descriptors, distributional fidelity
+\sect{1\quad Introduction}
+A dried droplet captures a history of transport, evaporation, and deposition. Differences in composition can produce recognizable patterns, and changes in humidity can alter the structures formed by the same solute.\cite{larson,batista,pudasaini} This sensitivity makes microscopy useful for studying formulation differences. It also makes the field of view an important part of the measurement. Adjacent fields can share a crystal, and a single droplet can contain both sparse and densely connected regions.
+
+A generator could repeatedly produce a typical field and achieve high classification accuracy while understating experimental variation. How much field-to-field variation survives synthesis at a given dilution?
+
+Latent diffusion models synthesize images in a compressed representation.\cite{ldm} Low-rank adaptation (LoRA) allows a separate model to be fitted to each experimental cohort while updating a small subset of parameters.\cite{lora} Related work in cellular microscopy evaluates generated images through morphology and condition-associated information.\cite{morphodiff} For dried deposits, coverage, connectivity, and texture offer interpretable measurements at complementary spatial scales.
+
+We assess dilution prediction, within-cohort synthesis with and without structural supervision, and reconstruction effects in riboflavin and two external crystal collections.\cite{ocd}
+
+\newpage
+\sect{2\quad Materials and methods}
+\sub{2.1\quad Sample preparation and imaging}
+Analytical-grade riboflavin (Sigma-Aldrich, CAS 83-88-5, 143.4 mg) was mixed with 10 mL of 0.1 M NaOH prepared from 136 mg of reagent-grade NaOH in 34 mL of deionized water. The suspension was mixed thoroughly and filtered. We define the filtrate as 100\% stock. The dissolved riboflavin concentration after filtration was not assayed. We therefore report volume fractions of stock, with final solution volumes of 10 mL. Samples were kept in the dark before dispensing.
+
+We used 0.1 M NaOH as the diluent for dataset 1 (DS1) and deionized water for dataset 2 (DS2). The protocols differ in both chemical environment and imaging location. At a given nominal dilution, DS1 sampled the droplet interior and DS2 sampled the peripheral ring. The nominal NaOH concentration also varied with stock fraction in DS2. These coupled differences preclude assigning a protocol effect to any one factor.
+
+Slides (VWR 48300-026) were washed with soap, rinsed successively with water, ethanol, isopropanol, and deionized water, dried under nitrogen, heated on a hot plate, and cooled. Four 5~$\mu$L droplets were dispensed per slide with an Eppendorf micropipette across 12 slides per dilution. Deposits dried for 24 h under ambient conditions. Images were acquired at $10\times$ magnification under constant illumination on a Motic BA410 microscope with a Moticam S12 camera. Each $1024\times768$ RGB field was center-cropped to $768\times768$ and bicubically resized to $512\times512$. Multiple fields could come from one crystal. Counts in Table~1 refer to images.
+
+\tab{Nominal dilution series and numbers of acquired fields. Stock volumes are equivalents per 10 mL of solution. NaOH values are calculated formal concentrations before drying.}{
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule Stock (\%) & Stock (mL) & DS1 NaOH (mM) & DS2 NaOH (mM) & DS1 fields & DS2 fields\\\midrule
+1 & 0.100 & 100 & 1 &482&980\\
+6.25 & 0.625 & 100 & 6.25 &369&888\\
+12.5 & 1.250 & 100 & 12.5 &609&720\\
+25 & 2.500 & 100 &25 &517&806\\
+50 & 5.000 & 100 &50 &600&885\\
+100 & 10.000 & 100 &100 &531&875\\\midrule
+Total &&&&3,108&5,154\\\bottomrule
+\end{tabular*}}
+\fig{.99}{design}{Experimental design. Separate analyses for each protocol assess dilution prediction on real fields and quantitative fidelity within known cohorts. Each adapter produced 100 fields. The capture buffer excludes adjacent training frames at validation boundaries.}
+
+\newpage
+\sub{2.2\quad Image representation and validation}
+We measured morphology, skeleton topology, foreground intensity, color, oriented texture, and spatial and frequency texture. A grayscale threshold below 100 on the 8-bit scale defined the foreground. A second threshold below 50 defined darker components. The primary representation retained 63 of 71 measured descriptors after excluding eight Gabor response means redundant with image brightness. Ten complementary descriptors were excluded from clustering and from the structural penalty. They provide a secondary check on quantities that the loss does not directly optimize. They remain correlated with other image measurements. Supporting Information (SI) Section S1 gives the definitions.\cite{haralick,jain,plotnick,rez,skimage}
+
+For each protocol, separate 300-tree random forests classified dilution levels and estimated nominal stock fractions by regression.\cite{rf} We divided each dilution's ordered capture numbers into five contiguous blocks and held out the corresponding block from every dilution in each fold. Within the training fold we removed fields with any descriptor more than six standard deviations from its training mean, then fitted a standardization transform to the retained rows. All test fields were scored. We pooled out-of-fold predictions and compared them with stratified random fivefold splits. A sensitivity analysis excluded up to 20 neighboring training frames on each side of a test block within each dilution. Crystal, slide, and droplet identifiers were unavailable for grouping. Blocking reduces immediate overlap, but fields on opposite sides of a boundary can still share a specimen.
+
+\sub{2.3\quad Within-cohort synthesis}
+DS1 contained visibly different patterns at the same dilution. Within each dilution we standardized the original 61 descriptors and fitted $k$-means with two or three clusters. We retained the highest-scoring partition when its mean silhouette exceeded an empirical threshold of 0.22.\cite{sil} Each DS1 dilution yielded two subtypes. DS2 used one cohort per dilution. Subtype indices are local to a dilution and carry no assigned chemical identity. Clustering used all real DS1 fields for generative modeling. The prediction models used neither subtype labels nor cluster assignments.
+
+For each of the 18 cohorts we adapted the attention projections of the Stable Diffusion v1.5 denoiser with rank-64 LoRA.\cite{ldm,lora} Each cohort had its own adapter and fixed caption. We compared a denoising-only objective (base) with the same objective plus a differentiable structural penalty (guided). Each combination was trained at seeds 42, 123, and 456 for 1,500 optimizer updates at a constant learning rate of $5\times10^{-5}$ with batch size one, 8-bit Adam, and eight rotations and reflections of the square.\cite{adam} The variational autoencoder (VAE) and text encoder remained frozen.
+
+Both objectives used a noise offset of 0.05, selected in preliminary experiments.\cite{offset} In addition to independent Gaussian pixelwise noise in latent space, each channel received an independent Gaussian offset shared across spatial locations. For guided training at diffusion timesteps $t<200$, we decoded the one-step clean latent estimate and evaluated 16 differentiable statistics against their real cohort distributions. Deviations within one standard deviation incurred no penalty. The detached weight targeted 5\% of the denoising loss, capped at 0.01 (SI Section S2).
+
+Each adapter generated 100 fields at $512\times512$ with 30 inference steps and classifier-free guidance scale 7.5. Generation seeds 42--141 were shared across adapters, with one screening-related replacement in 10,800 outputs. The SI quantifies its effect.
+
+\newpage
+\sub{2.4\quad Measuring distributional fidelity}
+For each descriptor $j$, we compared the real cohort distribution $P_j$ with the synthetic distribution $Q_j$ using the one-dimensional Wasserstein distance.\cite{villani} We divided by the real cohort sample standard deviation $s_j$ and averaged first within each family and then across the six families $\mathcal F$,
+\begin{equation}
+ W_1^*=\frac{1}{|\mathcal F|}\sum_{f\in\mathcal F}\frac{1}{|f|}\sum_{j\in f}
+ \frac{\int_0^1 |F^{-1}_{P_j}(u)-F^{-1}_{Q_j}(u)|\,du}{\max(s_j,10^{-8})}.
+\end{equation}
+The empirical quantile functions compare the full marginal distributions. Smaller scores indicate closer agreement. Equal family weights limit the influence of the 32 Gabor descriptors and give the sole color descriptor one-sixth of the score. We therefore examined alternative weights, including removal of color and equal weighting of individual descriptors.
+
+We averaged cohorts equally within each protocol and training seed. We report the mean and sample standard deviation (SD) across three seed-level estimates. Paired comparisons subtract the base score from the guided score within the same cohort and training seed. The 100 generated fields estimate a distribution for one trained model. They do not constitute 100 independent training runs.
+
+For context, we compared the first and last $m=\min(100,\lfloor n/2\rfloor)$ real captures in each cohort of size $n$, and compared equally sized disjoint random samples over 20 permutations. Both use full-cohort standardization. These comparisons describe within-collection variation. They differ from the generator comparison, which uses every real field as its reference.
+
+Because marginal distances do not measure joint structure, we compared the off-diagonal entries of real and synthetic Pearson correlation matrices and computed the ratio of median pairwise distances in standardized descriptor space. We also measured the ratio of synthetic to real SD of foreground area fraction. Both ratios target one. Random forests (RF) fitted to all real fields were evaluated on generated fields to test preservation of dilution information. We checked for identical RGB arrays and unusually close neighbors in descriptor space (SI Sections S3--S5).
+
+\sub{2.5\quad Reconstruction and external microscopy}
+To isolate reconstruction effects, we encoded real images with the frozen VAE and decoded the latent posterior mode without denoising. We sampled 100 fields per cohort, totaling 1,800 riboflavin and 800 external fields. We assessed grayscale structural similarity (SSIM), peak signal-to-noise ratio (PSNR), foreground overlap, and paired descriptor changes.\cite{ssim}
+
+The external experiments used 2,688 agrochemical needle fields at six solids loadings and 647 cephalexin fields in two impurity classes from OpenCrystalData.\cite{ocd} These bright-on-dark fields required a local foreground mask and a grayscale representation with 62 descriptors. We trained separate adapters on the external cohorts. These tests assess whether the procedure transfers across domains. They do not evaluate a riboflavin-trained model on a new compound. Offset comparisons used one training seed and are exploratory (SI Section S6).
+
+\newpage
+\sect{3\quad Results and discussion}
+\sub{3.1\quad Dilution information survives separation of neighboring fields}
+Capture-blocked prediction accuracy reached 87.5\% in DS1 and 94.8\% in DS2. Stratified random splits yielded 93.1\% and 96.4\%, respectively. The larger decrease in DS1 suggests that estimates from this protocol are particularly sensitive to how fields are partitioned. The two regressors achieved $R^2=0.902$ and 0.967, with mean absolute errors of 5.04 and 2.09 percentage points of stock (Figure~2). These scores describe predictions at six observed dilutions. No intermediate level was withheld to test interpolation.
+\fig{.90}{real}{Out-of-fold predictions for real micrographs. Upper panels show individual regression predictions, dilution means with one SD, the identity line, and a descriptive ordinary least-squares (OLS) fit. Horizontal jitter separates overlapping points. Lower panels show classification percentages within each true class. Dashes denote empty cells. Classifier and regressor were fitted separately.}
+Excluding 20 additional training captures at block boundaries changed mean fold accuracy from 87.6\% to 86.8\% in DS1 and from 94.8\% to 94.4\% in DS2 (Table S2). Thus, removing the immediate neighbors of a held-out block had little additional effect. This check does not exclude longer-range correlations or demonstrate generalization to independent preparations.
+
+The distinction between protocols matters for interpreting the generative results. A classifier may recognize a characteristic ring or a dense interior even when the range of patterns within that class is too narrow. We therefore evaluated distributional fidelity separately from classification.
+
+\newpage
+\sub{3.2\quad Generated fields preserve class cues more readily than within-class variation}
+The image series in Figure~3 illustrates why we examined each dilution separately. The ring-margin fields show changes in band width, curvature, and deposit density. Interior fields at the same stock fraction can differ markedly between subtypes. The denoising-only models reproduce recognizable examples of both patterns. Each row pair represents samples from two distributions, without any spatial correspondence between the fields.
+\fig{.90}{fields}{Riboflavin fields at six stock fractions. Each pair shows a real field above an independent base-model sample from training seed 42. T0 and T1 denote within-dilution clusters. Selection used proximity to the median of each group's descriptor-distance ranks, without ranking images by similarity to the displayed real field (SI Section S5). All panels show the full $512\times512$ field.}
+The most pronounced difference between protocols was in the variation of foreground coverage. The ratio of generated to real SD averaged \sd{0.435}{0.047} for DS1 and \sd{0.929}{0.041} for DS2 with the base model. Structural guidance changed these ratios to 0.460 and 0.948. For DS1, both models therefore reproduced less than half the observed spread of this particular descriptor. The multivariate diversity ratio showed a smaller deficit (Table~2).
+
+\newpage
+\sub{3.3\quad Structural supervision yields a trade-off between color and texture}
+\tab{Fidelity across three training seeds at offset 0.05. Values are means $\pm$ sample SD. The held-out score averages ten descriptors excluded from guidance. Diversity is the median pairwise distance ratio. Accuracy measures transfer from real training fields to synthetic fields.}{
+\setlength{\tabcolsep}{3pt}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule Dataset & Objective & \W & Held-out distance & Diversity & Accuracy (\%)\\\midrule
+DS1 & Base & \sd{0.745}{0.025} & \sd{0.743}{0.061} & \sd{0.780}{0.062} & \sd{72.0}{6.9}\\
+DS1 & Guided & \sd{0.792}{0.017} & \sd{0.763}{0.053} & \sd{0.774}{0.052} & \sd{66.9}{6.3}\\
+DS2 & Base & \sd{0.630}{0.061} & \sd{0.653}{0.077} & \sd{0.974}{0.013} & \sd{91.2}{3.5}\\
+DS2 & Guided & \sd{0.627}{0.023} & \sd{0.654}{0.028} & \sd{0.978}{0.031} & \sd{90.7}{2.1}\\\bottomrule
+\end{tabular*}}
+In DS1, guidance raised \W\ by 0.047 on average and produced a higher aggregate error at each training seed. The largest increase occurred at 50\% stock in type 1 (+0.282, Table S4). The mean difference remained positive when any one dilution was excluded (range +0.026 to +0.061). In DS2 the paired difference was $-0.003$ and changed sign across seeds. With only three seeds, these observations cannot establish equivalence or a reliable difference in training variability.
+\fig{.98}{fidelity}{Distributional discrepancies at offset 0.05. (A) Dots from left to right show training seeds 42, 123, and 456. Solid segments mark means. Dashed lines mark early versus late real fields. (B) Equal-cohort, three-seed mean distances. Darker cells indicate larger errors. FFT denotes the fast Fourier transform.}
+Guidance reduced the color discrepancy in both protocols but increased the Gabor and spatial/frequency texture discrepancies. The latter family had the largest error in every group. Omitting color changed the small DS2 advantage for guidance to a disadvantage (+0.013). Equal weighting of all 63 descriptors gave a similar change (+0.017). This dependence on the metric argues against selecting the guided model on the basis of the small DS2 difference.
+
+\newpage
+\sub{3.4\quad Real references and limits of transfer}
+In DS1, the base-model distance of 0.745 was nearly twice the early-versus-late real comparison of 0.386. In DS2, both models scored near 0.63 against an ordered real comparison of 0.574. Random real comparisons were much smaller (0.177 and 0.178). The apparent closeness of the DS2 scores partly reflects a larger ordered reference. The comparisons provide context for the magnitude of error and do not define acceptance thresholds.
+
+The multivariate diagnostics also favored DS2. Mean absolute discrepancies across 1,953 distinct descriptor correlations were 0.220 and 0.237 for DS1 base and guided models, compared with 0.166 for both DS2 models. The predicted dilution of generated fields was more accurate in DS2 as well (Table~2). For the base model, synthetic transfer $R^2$ averaged 0.845 in DS1 and 0.960 in DS2. The corresponding mean absolute errors were 8.74 and 2.94 percentage points. Transfer, diversity, and correlation errors therefore point in the same direction. The protocols also differed in the number of images available per adapter, so differences in sample size remain a possible contributor.
+
+One DS1 example illustrates the limits of transfer accuracy. At 1\% stock, the real-trained classifier correctly identified 97.3\% of the base model's type 0 fields, yet those images retained only 29\% of the real SD of foreground coverage. For type 1 at the same dilution, accuracy fell to 11.7\% with a similarly low coverage SD ratio of 0.27. The classifier could recognize one subtype even when the generator reproduced a narrow range of its coverage.
+
+No generated field matched a prepared real image pixel for pixel. None of the 10,800 synthetic nearest-neighbor distances fell below its cohort's first percentile of real leave-one-out distances. Repeated views of the same crystal may make the real comparison unusually stringent. Greater distances can also reflect distribution shift. These checks cannot exclude copying of fragments or transformed images.
+
+\sub{3.5\quad The effect of offset noise depends on the image collection}
+In the seed-42 comparison, adding offset noise reduced the base-model distance from 1.081 to 0.769 in DS1 and from 0.942 to 0.695 in DS2. The direction reversed in both external collections (Figure~5). On matched generation seeds, the distance rose from 4.26 to 4.83 for agrochemical needles and from 1.96 to 4.13 for cephalexin. Removing the most heavily screened needle cohort preserved this direction (3.53 to 4.54).
+
+The external comparison concerns a change in the entire imaging regime. Thin bright objects against dark backgrounds differ from the riboflavin fields in geometry, contrast, and acquisition, as well as material identity. An exploratory inversion of intensity reduced error in selected external cohorts (SI Section S6), consistent with sensitivity to background polarity. The offset experiment also changes the sequence of training random draws, and only the offset-0.05 riboflavin arms were replicated across all cohorts. The evidence therefore supports checking the offset setting within each image collection before adopting it.
+
+\sub{3.6\quad Reconstruction changes measurements before denoising}
+The VAE control separates errors that appear when an existing image is encoded and decoded from those measured after sampling a new field. For the needle images, reconstructed foreground masks had a mean intersection over union of 0.555 with the original masks. Their mean standardized absolute descriptor change was 1.645, compared with 0.278 for DS1, even though the needles had slightly higher PSNR (28.80 versus 27.96 dB). Pixel error and changes in the experimental descriptors can therefore rank these image sets differently.
+
+\newpage
+\fig{.78}{external}{External fields rendered on a common 0--255 grayscale range. Column 2 reconstructs the field in column 1. Columns 3 and 4 are base-model generations from a common starting seed. Real fields were chosen near median foreground coverage within the reconstruction sample. Adapted from OpenCrystalData\cite{ocd} under CC BY-SA 4.0 (SI Section S6).}
+Reconstruction error relative to the full real cohort increased from 1.06 at 0.1 wt\% to 2.69 at 5 wt\% in the needle series. Texture was particularly sensitive. The paired texture-family distance reached 3.15 for needles and 1.87 for cephalexin. Narrow real descriptor distributions can amplify these standardized differences. Because the masks depend on intensity, an apparent coverage change may reflect contrast as well as geometry. The paired comparisons isolate reconstruction effects for real inputs. They do not set a lower bound on error for a generator sampling other latents.
+
+\sect{4\quad Conclusions}
+The strongest distinction between the riboflavin protocols was how much within-cohort variation survived synthesis. The base model retained 93\% of the observed spread in foreground coverage at ring margins and 43\% in interiors. Structural guidance improved color agreement, but texture agreement deteriorated and overall fidelity did not improve consistently. The external reconstruction experiment showed that measurable changes can arise even with denoising removed. For microscopy applications, we recommend testing the frozen reconstruction path and reporting the spread of application-relevant measurements alongside class transfer. An independent test of augmentation would require fitting the generators within each training partition and evaluating on separately prepared samples.
+
+\newpage
+\sect{Associated content}
+\textbf{Supporting Information.} Descriptor definitions, calibration and sampling procedures, buffered validation, individual seed and cohort comparisons, weighting and nearest-neighbor analyses, transfer plots, external reconstruction controls, and exploratory ablations.
+
+\textbf{Data and code availability.} Analysis scripts, cohort manifests, real and synthetic descriptor tables, and numerical results are archived at \linkrepo. Selected microscopy fields and their provenance are in the \href{https://github.com/D3V-D/riboflavin-code/tree/pi-figures/sample_images}{sample gallery}. The repository excludes the complete raw image collection and model weights. External source collections are identified in the Supporting Information.
+
+\begingroup\small
+\begin{thebibliography}{20}
+\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
+\bibitem{larson} Larson, R. G. Transport and Deposition Patterns in Drying Sessile Droplets. \textit{AIChE J.} \textbf{2014}, \textit{60}, 1538--1571.
+\bibitem{batista} Batista, B. C. et al. Chemical Composition from Photos: Dried Solution Drops Reveal a Morphogenetic Tree. \textit{Proc. Natl. Acad. Sci. U.S.A.} \textbf{2024}, \textit{121}, \href{https://doi.org/10.1073/pnas.2405963121}{e2405963121}.
+\bibitem{pudasaini} Pudasaini, S. et al. Morphological Signatures of Salt Crystals under Controlled Humidity Using Advanced Image Analysis. \textit{J. Phys. Chem. B} \textbf{2025}, \textit{129}. \href{https://doi.org/10.1021/acs.jpcb.5c04762}{DOI 10.1021/acs.jpcb.5c04762}.
+\bibitem{ldm} Rombach, R. et al. High-Resolution Image Synthesis with Latent Diffusion Models. \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.} \textbf{2022}, 10684--10695.
+\bibitem{lora} Hu, E. J. et al. LoRA: Low-Rank Adaptation of Large Language Models. \textit{International Conference on Learning Representations}, 2022.
+\bibitem{morphodiff} Navidi, Z. et al. \href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/1ebccf36966b44873ca65f7644a34c33-Abstract-Conference.html}{MorphoDiff: Cellular Morphology Painting with Diffusion Models}. \textit{International Conference on Learning Representations}, 2025.
+\bibitem{ocd} Barhate, Y. et al. OpenCrystalData: An Open-Access Particle Image Database to Facilitate Learning, Experimentation, and Development of Image Analysis Models for Crystallization Processes. \textit{Digital Chemical Engineering} \textbf{2024}, \textit{11}, \href{https://doi.org/10.1016/j.dche.2024.100150}{100150}.
+\bibitem{haralick} Haralick, R. M. et al. Textural Features for Image Classification. \textit{IEEE Trans. Syst. Man Cybern.} \textbf{1973}, \textit{SMC-3}, 610--621.
+\bibitem{jain} Jain, A. K. and Farrokhnia, F. Unsupervised Texture Segmentation Using Gabor Filters. \textit{Pattern Recognit.} \textbf{1991}, \textit{24}, 1167--1186.
+\bibitem{plotnick} Plotnick, R. E. et al. Lacunarity Analysis: A General Technique for the Analysis of Spatial Patterns. \textit{Phys. Rev. E} \textbf{1996}, \textit{53}, 5461--5468.
+\bibitem{rez} Rezakhaniha, R. et al. Experimental Investigation of Collagen Waviness and Orientation in the Arterial Adventitia Using Confocal Laser Scanning Microscopy. \textit{Biomech. Model. Mechanobiol.} \textbf{2012}, \textit{11}, 461--473.
+\bibitem{skimage} van der Walt, S. et al. scikit-image: Image Processing in Python. \textit{PeerJ} \textbf{2014}, \textit{2}, e453.
+\bibitem{rf} Breiman, L. Random Forests. \textit{Machine Learning} \textbf{2001}, \textit{45}, 5--32.
+\bibitem{sil} Rousseeuw, P. J. Silhouettes: A Graphical Aid to the Interpretation and Validation of Cluster Analysis. \textit{J. Comput. Appl. Math.} \textbf{1987}, \textit{20}, 53--65.
+\bibitem{adam} Dettmers, T. et al. 8-bit Optimizers via Block-wise Quantization. \textit{International Conference on Learning Representations}, 2022.
+\bibitem{offset} Guttenberg, N. \href{https://www.crosslabs.org/blog/diffusion-with-offset-noise}{Diffusion with Offset Noise}. Cross Labs, 2023.
+\bibitem{villani} Villani, C. \textit{Optimal Transport: Old and New}. Springer, 2009.
+\bibitem{ssim} Wang, Z. et al. Image Quality Assessment: From Error Visibility to Structural Similarity. \textit{IEEE Trans. Image Process.} \textbf{2004}, \textit{13}, 600--612.
+\end{thebibliography}\endgroup
+\end{document}
+

@@ -1,0 +1,152 @@
+\input{style}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thepage}{S\arabic{page}}
+\begin{document}
+\thispagestyle{plain}
+\front{SUPPORTING INFORMATION}
+\sect{S1\quad Image measurements and cohort definitions}
+Measurements refer to the final $512\times512$ field. Riboflavin images were converted to 8-bit grayscale with Pillow. Let $M$ denote pixels with intensity $I<100$ and $C$ the subset with $I<50$. Lengths and areas are expressed in pixels and pixel counts. No physical length calibration was applied. The masks identify image regions by contrast and do not establish phase identity.
+
+\tab{Counts give the extracted and retained dimensions. Daggers mark the ten descriptors excluded from both the auxiliary penalty and the original clustering representation. The complete implementation is in \texttt{features.py}.}{
+\begin{tabularx}{\linewidth}{@{}p{.184\linewidth}r>{\raggedright\arraybackslash}X@{}}
+\toprule Family & Count & Definition\\\midrule
+Morphology &13/13& Area fraction of $M$ and whole-field Canny edge fraction (thresholds 50 and 150). Count, mean area and mean eccentricity of eight-connected components of $C$. Mean and maximum Euclidean distance to background in $M$. Box dimension of $M$. Mean solidity$^\dagger$, mean major/minor axis ratio$^\dagger$, largest component fraction$^\dagger$, lacunarity$^\dagger$, and orientation coherence$^\dagger$.\\[3pt]
+Topology &5/5& Pixel count of the thinned $M$, branch pixels with at least three skeleton neighbors, endpoints with one neighbor, eight-connected Euler number$^\dagger$ of $M$, and branch count divided by skeleton length$^\dagger$ (denominator at least one).\\[3pt]
+Intensity &4/4& Mean, SD, skewness, and excess kurtosis of $I$ within $M$.\\[3pt]
+Color &1/1& Mean CIELAB $b^*$ in $M$ from normalized RGB$^\dagger$, using the entire frame if $M$ is empty.\\[3pt]
+Oriented texture &40/32& Real Gabor filter responses at angles $0^\circ,45^\circ,90^\circ,135^\circ$ and frequencies 0.1 and 0.3 cycles/pixel. Mean, SD, mean square, maximum, and skewness per filter. The eight means were excluded because of redundancy with brightness.\\[3pt]
+Spatial and frequency texture &8/8& Symmetric normalized horizontal gray-level co-occurrence matrix contrast, energy, and correlation at one pixel. Mean and SD of a $15\times15$ local SD map. Mean log Fourier magnitude, Laplacian variance$^\dagger$, and high-frequency ratio$^\dagger$.\\\bottomrule
+\end{tabularx}}
+Component shape summaries use $M$. Solidity is area divided by convex hull area. The minor-axis denominator is floored at one pixel. The largest component area is divided by total foreground area. Empty masks give zero for these three measures. Box dimension is the negative slope of log occupied box counts versus log widths 2, 4, 8, 16, and 32 pixels, bounded to $[0,2]$. Each box counts once if any foreground is present. Lacunarity averages $1+\mathrm{Var}(m)/(\overline m^2+10^{-8})$ over nonoverlapping boxes of widths 8, 16, and 32, where $m$ is the foreground pixel count.
+
+\newpage
+The structure tensor uses Sobel gradient products smoothed by a Gaussian of SD 1.5 pixels. Coherence averages $(\lambda_1-\lambda_2)/(\lambda_1+\lambda_2+10^{-8})$ across the field with eigenvalues in descending order. For the shifted Fourier transform, let $A=\log(1+|\mathrm{FFT}(I)|)$. The two spectral measurements use the mean of $A$ and the fraction of $\sum A^2$ beyond a radius of 128 frequency bins. The latter is a log-magnitude statistic distinct from a raw Fourier power fraction. Methodological sources appear in the main article (refs 8--12). The choice of panel, aggregation, and numerical conventions was study-specific.
+
+For DS1, the original 61 variables included the eight Gabor means and excluded the ten marked measurements. Standardization and clustering were performed within dilution using ten initializations per candidate $k$, random state 42, and the larger silhouette score. All six dilutions yielded two clusters. Saved cohort manifests fix the assignments. The real reference data overlap the generator training distribution by design.
+
+\sect{S2\quad Generator training and sampling}
+The U-Net attention query, key, value, and output projections received rank-64 LoRA updates. The eight transformations comprised the identity and seven nonidentity symmetries of a square. Batch size and gradient accumulation were both one. We used bfloat16 mixed precision, gradient checkpointing, constant learning rate $5\times10^{-5}$, zero warmup, and 1,500 updates per adapter. The prompt template was \emph{a microscopic photo of a ribo\_crystal crystallization, concentration [level], high resolution}, with \emph{, type\_[index] morphology} inserted after the level for DS1. Each adapter received one fixed caption.
+
+The base objective $L_d$ is mean squared denoising error. The offset-0.05 protocol adds $0.05\,\eta_c$ to the independent Gaussian noise in each spatial element of latent channel $c$, where each $\eta_c$ is an independent standard normal variate. For noisy latent $z_t$, predicted noise $\hat\epsilon$, and cumulative signal coefficient $\bar\alpha_t$, the clean estimate is
+\[
+\hat z_0=\big(z_t-\sqrt{1-\bar\alpha_t}\,\hat\epsilon\big)/\sqrt{\bar\alpha_t}.
+\]
+For $t<200$ the guided objective evaluates this estimate after reversing the VAE scaling and decoding. The auxiliary function uses the mean of the three color channels on a 0--255 scale. The same differentiable function calibrated the real cohort targets. Its 16 outputs approximate area fraction, edge density, eccentricity, four intensity moments, skeleton length, branches, endpoints, two thickness summaries, two local SD summaries, box dimension, and mean log spectral magnitude. These smooth proxies differ from the evaluation operators.
+
+For a proxy standardized to its cohort mean and sample SD, let $q=(\max(|z|-1,0))^2$. The penalty averages $q$ up to 16 and $16+\sqrt{q-16+10^{-6}}$ above 16. Proxies with target SD below $10^{-5}$ are excluded. The total loss is
+\[
+ L=L_d+\lambda L_f,\qquad \lambda=\min\left(0.05\,\frac{\mathrm{stopgrad}(L_d)}{\mathrm{stopgrad}(L_f)+10^{-5}},\,0.01\right).
+\]
+Here $L_f$ is the averaged penalty. At later timesteps we use only $L_d$. This caps the scalar multiplier and imposes no direct bound on gradient norms.
+
+
+\newpage
+\sect{S3\quad Capture-order validation and seed-level results}
+Each dilution was sorted by capture number and split into five contiguous blocks of nearly equal size. The same block index was held out across dilutions. A buffer of $b$ excluded up to $b$ training fields before and after each test block, truncated at the end of the sequence. Preprocessing and both forests were refitted for each fold and buffer. These analyses use the same test images across buffer sizes. Their dependence precludes treating the rows as independent replicates.
+
+\tab{Real-field prediction under capture-order blocking. Accuracy and its fold SD are percentages. Macro-F1, MAE in percentage points, and $R^2$ are means across five folds. The main text also reports pooled out-of-fold estimates, which differ slightly from fold means.}{
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+Protocol&Buffer&Accuracy&SD&Macro-F1&MAE&$R^2$\\\midrule
+\csname @@input\endcsname buffers.tex \bottomrule
+\end{tabular*}}
+\tab{Primary results by training seed. Held-out denotes the mean of ten standardized marginal distances. Div. is the median pairwise distance ratio. Transfer accuracy is a percentage and MAE is in percentage points. RF predictions use the 63 retained descriptors.}{
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrrr@{}}\toprule
+Data & Model & Seed & \W & Held-out & Div. & Acc. & Macro-F1 & MAE & $R^2$\\\midrule
+\csname @@input\endcsname seeds.tex \bottomrule
+\end{tabular*}}
+We drew 100 fields per adapter using generation seeds 42--141, LoRA scale 1.00, 30 inference steps and guidance scale 7.5. The safety checker remained active. One slot required a replacement in DS1, 12.5\% type 0, base model, training seed 123. Generation seed 147 replaced 47. Removing that slot from both objectives in this matched comparison changed the DS1 means from 0.745129 to 0.745079 and from 0.792038 to 0.792018. The main analysis includes every saved field.
+
+Three independent training seeds give limited precision for estimating between-run variability.
+
+\newpage
+\sect{S4\quad Variation among cohorts}
+\tab{Primary distance by cohort, mean $\pm$ sample SD over three training seeds. $n$ counts real fields. The difference $\Delta$ is guided minus base, computed before rounding. Types are local to each DS1 dilution.}{
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrccr@{}}\toprule
+Data&Stock (\%)&Type&$n$&Base&Guided&$\Delta$\\\midrule
+\csname @@input\endcsname cohorts.tex \bottomrule
+\end{tabular*}}
+\fig{.66}{paired}{Paired differences in \W. Circles are individual training seeds and diamonds are their means. Lines span the observed range. The horizontal boundary separates the protocols.}
+\newpage
+\sect{S5\quad Robustness, diversity, and transfer}
+\tab{Three-seed averages using different descriptor weights. No color averages five families. Flat averages individual descriptors. Structure averages morphology and topology. Held-out uses the ten complementary descriptors.}{
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrr@{}}\toprule
+Data&Model&\W&No color&Flat 63&Held-out&Structure&Flat 71\\\midrule
+\csname @@input\endcsname sensitivity.tex \bottomrule
+\end{tabular*}}
+For each cohort we averaged the three paired differences and drew 10,000 bootstrap samples of cohort means with replacement. The central 95\% intervals were $[0.002,0.099]$ for DS1 and $[-0.039,0.041]$ for DS2. These intervals describe sensitivity to the observed cohort mix conditional on the three seeds. The two subtypes at each DS1 dilution can share preparation conditions. The bootstrap therefore cannot quantify independent experimental uncertainty. Leaving out one entire dilution at a time gave ranges of $[0.026,0.061]$ and $[-0.023,0.009]$, respectively. Guidance reduced the three-seed mean distance in 3/12 DS1 cohorts and 4/6 DS2 cohorts.
+
+We standardized each coordinate by the corresponding real cohort SD before computing Euclidean distances. Diversity divides the synthetic median over all distinct within-cohort pairs by the real median. The correlation error averages absolute differences across the upper triangle of two Pearson correlation matrices. A constant coordinate has zero off-diagonal correlations by convention. Ratios are evaluated within a cohort before averaging. A ratio near one does not imply agreement of the full distribution.
+
+\tab{Complementary measures of spread, association, and transfer. Values are three-seed means. The two regression columns report mean $\pm$ sample SD. Area SD refers to foreground area fraction. NN is the ratio of synthetic-to-real to leave-one-out real median nearest-neighbor distance.}{
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}\toprule
+Data&Model&Area SD ratio&Correlation error&NN&MAE (pp)&$R^2$\\\midrule
+DS1&Base&0.435&0.220&1.634&\sd{8.74}{0.63}&\sd{0.845}{0.020}\\
+DS1&Guided&0.460&0.237&1.698&\sd{9.43}{1.20}&\sd{0.802}{0.038}\\
+DS2&Base&0.929&0.166&1.504&\sd{2.94}{0.78}&\sd{0.960}{0.023}\\
+DS2&Guided&0.948&0.166&1.498&\sd{2.90}{0.70}&\sd{0.964}{0.017}\\\bottomrule
+\end{tabular*}}
+For each synthetic field we compared a SHA-256 digest of prepared RGB pixels against all real fields in the same dataset. For distance screening we restricted neighbors to the corresponding real cohort, excluding self-matches for real queries. We counted distances below the first percentile of that cohort's real leave-one-out distances. Each screen returned zero positives in 10,800 queries. These checks are sensitive to different forms of similarity. Neither establishes independence from the training images.
+
+\sub{Image selection}
+For Figure~3, images were ranked by mean absolute deviation from their own cohort and arm medians in SD units. We ranked distances within each of five grayscale descriptor families, averaged the percentile ranks equally, and ranked the averages again. The real field was nearest the median rank. The common generation seed minimized mean squared departure from the median rank across both objectives and offsets at training seed 42. Neither RF correctness nor distance to the displayed real field entered selection.
+
+\newpage
+\sub{S5.1\quad Transfer from real fields to synthetic fields}
+The classifier and regressor were fitted to all real fields in the corresponding protocol after applying the same outlier rule and standardization used for validation. Plots pool predictions over the three adapters per cohort and 100 generated fields per adapter. Each dilution contributes 600 images for DS1 and 300 for DS2 per objective. Jitter affects only the horizontal positions of individual points. OLS lines summarize predicted values against the known nominal stock levels.
+\fig{.88}{unconstrained}{Base-model synthetic fields. Upper panels show regression predictions with means and one SD per dilution. Lower panels show percentages within each true class. Dashes denote empty cells. T0 and T1 are pooled within their nominal DS1 dilution.}
+The transfer evaluation asks whether real-trained models recognize dilution-associated features of synthetic samples. It is directional. It does not test performance after adding generated samples to a real training set. A prospective augmentation study would need the image generators, calibration, and cohort partitioning fitted within each training split.
+
+\newpage
+\fig{.88}{dynamic}{Guided synthetic fields. Panel definitions and aggregation match Figure S2. Errors can shift between individual dilutions despite similar overall accuracy.}
+\sect{S6\quad External image preparation and reconstruction}
+We used the \href{https://www.kaggle.com/datasets/opencrystaldata/agcrystal-images}{agrochemical} and \href{https://www.kaggle.com/datasets/opencrystaldata/cephalexin-reactive-crystallization}{cephalexin} collections from OpenCrystalData (main article, ref 7). Adapted external fields in Figure~5 were converted to grayscale and resized. These external panels are distributed under \href{https://creativecommons.org/licenses/by-sa/4.0/}{CC BY-SA 4.0}. The supplementary screening archive includes other materials that did not enter the generative comparison.
+
+The needle series contained 447, 449, 448, 448, 448, and 448 validation fields at 0.1, 0.3, 0.5, 1, 3.5, and 5 wt\% solids. Cephalexin contributed 449 nominally negative and 198 positive unique fields after removing three duplicates. Impurity status is confounded with acquisition series. Image-level differences cannot establish an impurity-specific effect.
+
+Original $1504\times1504$ fields were converted to grayscale and bicubically resized to $512\times512$. We subtracted a Gaussian background ($49\times49$ kernel, SD 8 pixels) and thresholded residuals above 12 for foreground and above 24 for cores. The five-family distance omits color. Guided external models recalibrated their structural targets on these fields using soft residual masks. The same descriptor names can represent different image contrasts under the two mask rules.
+
+
+\newpage
+\sub{S6.1\quad Paired reconstruction measures}
+We selected 100 real fields without replacement from each cohort (seed 42). The VAE encoded RGB inputs rescaled to $[-1,1]$. After decoding the posterior mode we rescaled, rounded, and clipped to 8-bit pixels. We computed paired grayscale SSIM and PSNR over a range of 255, foreground intersection divided by union (IoU), and mean absolute descriptor change divided by the corresponding real cohort SD. The last statistic weights each of 63 or 62 descriptors equally. It is distinct from a family-balanced distance between distributions.
+
+\tab{Mean paired image measures and distributional reconstruction error. The last column compares the distribution of reconstructed fields with the full real cohort, then averages over cohorts. Comparisons across materials depend on both mask definition and within-cohort variability.}{
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+Collection&Fields&SSIM&PSNR (dB)&IoU&Mean $|\Delta z|$&\W\\\midrule
+DS1&1,200&0.829&27.96&0.534&0.278&0.211\\
+DS2&600&0.879&31.33&0.857&0.293&0.249\\
+Agrochemical&600&0.761&28.80&0.555&1.645&1.758\\
+Cephalexin&200&0.774&25.90&0.624&0.967&1.053\\\bottomrule
+\end{tabular*}}
+Riboflavin pixel and descriptor analyses used the same decoded fields. External descriptor analysis used the archived GPU reconstructions. External pixel analysis repeated decoding on CPU for the same fields. Mean absolute differences in field brightness between implementations were below 0.007 grayscale units for both collections. The paired external reconstruction distances using only the 100 corresponding real fields were 1.776 for needles and 1.040 for cephalexin. Ordered external references compared contiguous fifths within each acquisition series against the other four fifths (0.154 and 0.349). This differs from the early-versus-late protocol used for riboflavin.
+
+\sub{S6.2\quad Matched external sampling}
+For external model comparisons we retained only original generation seeds present in all four arms after screening. This yielded 503 needle fields per arm across six loadings and 200 cephalexin fields per arm. Only 30 matched seeds remained at 5 wt\%. Masking, screening, and field selection can all affect the observed distances. Figure~5 uses the first common eligible seed (42) across the displayed cohorts and the real field closest to median foreground coverage among reconstruction inputs.
+
+In a separate single-seed pilot we inverted training intensity and reversed the inversion for analysis. At offset 0.05, distances changed from 4.93 to 3.20 at 0.5 wt\% needles, 4.60 to 3.01 for cephalexin with impurity, and 3.67 to 3.08 without impurity. The corresponding matched sample sizes were 97, 100, and 100. This selected comparison motivates a test of image polarity under controlled acquisition. It cannot isolate polarity as the explanation for differences between materials.
+
+\newpage
+\sect{S7\quad Additional experiments and reproducibility}
+\tab{Exploratory offset ablation at training seed 42. Each entry is a mean of within-cohort family-balanced distances. Riboflavin uses 63 descriptors and the external collections use 62. The primary three-seed result is confined to riboflavin at offset 0.05.}{
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}\toprule
+Collection & Base 0 & Base 0.05 & Guided 0 & Guided 0.05\\\midrule
+DS1&1.081&0.769&1.193&0.783\\
+DS2&0.942&0.695&0.933&0.653\\
+Agrochemical&4.256&4.829&3.853&6.899\\
+Cephalexin&1.964&4.130&2.455&6.524\\\bottomrule
+\end{tabular*}}
+Preliminary settings were explored on subsets of the same collections. The full three-seed study measures reproducibility conditional on the selected protocol. It does not provide a fresh experimental validation of that selection. In the offset ablation, a nonzero offset also consumed an additional random draw before timestep sampling. Matching the initial seed alone therefore does not isolate the effect of the offset value.
+
+\sub{S7.1\quad Scope of training ablations}
+A fixed structural coefficient of 0.15 at $t<500$ without offset gave distances of 3.387 and 3.823 in DS1 and DS2. This earlier variant also differed in the timestep gate and the shape of the penalty, so its effect cannot be attributed to a single setting. Shared conditional adapters trained for 2,500 updates at offset 0.05 yielded base distances of 2.326 and 1.979 and guided distances of 2.086 and 1.813. Their aggregate training budget was smaller than that of all per-cohort adapters combined.
+
+A separate 1,000-update pilot used a cosine schedule with peak rate $10^{-4}$, 100 warmup steps, and two gradient accumulation steps. Across three seeds on DS2 at 1, 6.25, and 50\%, \W\ was \sd{0.645}{0.013} for base and \sd{0.743}{0.190} for guided models. We did not pool these values with the primary results. In a spatial regularization pilot on DS1 12.5\% T0, DS1 6.25\% T0, and DS2 50\%, mean distances were 0.638 for base, 0.644 for structural guidance, 0.639 for spatial guidance, and 0.638 for combined guidance. These static image penalties assess spatial patterns and do not encode time-resolved growth equations.
+
+\sub{S7.2\quad Archived analysis}
+The numerical archive at \linkrepo\ includes the replication seed table, per-cohort measurements, predicted values, and model scripts. The replication used a single NVIDIA RTX 5070 Ti and the NVIDIA PyTorch 26.04 container. Software versions included diffusers 0.43.0, PEFT 0.22.0, bitsandbytes 0.51.0, NumPy 2.1.0, SciPy 1.17.1, scikit-learn 1.10.0, and scikit-image 0.26.0. The script \texttt{jcim\_revision/check\_results.py} recomputes all 108 primary distances from the archived descriptor tables and verifies the matched-seed sensitivity analysis.
+\end{document}
+

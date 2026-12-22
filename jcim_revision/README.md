@@ -1,4 +1,8 @@
-﻿# Reproducing the paper analyses
+# Morphological Fidelity and Domain Dependence of Diffusion-Generated Crystal Micrographs
+
+[Manuscript PDF](riboflavin_jcim_manuscript.pdf) ? [Supporting Information PDF](riboflavin_jcim_si.pdf) ? [Overleaf source ZIP](riboflavin_jcim_source.zip) ? [Build instructions](BUILD.md)
+
+# Reproducing the paper analyses
 
 Use the project root as the working directory. The [replication notes](../eval_results_replication/README.md) identify the numerical inputs and software versions. The scripts below do not start diffusion training.
 
