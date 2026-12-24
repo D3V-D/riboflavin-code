@@ -1,4 +1,12 @@
-# commands
+# Riboflavin descriptor validation and replication
+
+Start with the [final measurement definitions and reproducibility guide](standard_methods/FINAL_METHODS.md).
+The [cohort validation table](eval_results_replication_F/analysis/feature_validation.csv) records each target, its source column, valid sample count and agreement with the image measurement.
+The [paired results](eval_results_replication_F/analysis/effects.csv) compare Model F and the unconstrained control.
+
+Run `python standard_methods/replicate_f/audit_tables.py` with NumPy and pandas to check the tables without a GPU, images or weights.
+
+## Original container commands
 '''docker run --gpus all -it --rm -v "${PWD}:/workspace" -p 8888:8888 --shm-size=16g --name ribo_training nvcr.io/nvidia/pytorch:26.04-py3'''
 
 then

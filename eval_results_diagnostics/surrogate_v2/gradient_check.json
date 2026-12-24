@@ -1,0 +1,16 @@
+{
+  "A": {
+    "forward_backward_ms": 526.48,
+    "total_grad_norm": 0.000951,
+    "nonzero_features": 11,
+    "total_features": 11,
+    "zero_grad_features": []
+  },
+  "B": {
+    "forward_backward_ms": 254.52,
+    "total_grad_norm": 0.019198,
+    "nonzero_features": 16,
+    "total_features": 16,
+    "zero_grad_features": []
+  }
+}

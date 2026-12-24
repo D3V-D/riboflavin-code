@@ -1,0 +1,13 @@
+ds,key,seed,real,generated,capture,crop,n,distance
+ds1,1_type_1,42,New_Riboflavin_Data/1/Capture_51.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds1_F/1_type_1/42.png,51,ds1_1_type_1_42_real.png,163,4.560999729102615
+ds1,1_type_1,43,New_Riboflavin_Data/1/Capture_51.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds1_F/1_type_1/43.png,51,ds1_1_type_1_43_real.png,163,8.585355529460314
+ds1,12.5_type_0,42,New_Riboflavin_Data/12.5/Capture_905.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds1_F/12.5_type_0/42.png,905,ds1_12.5_type_0_42_real.png,354,5.635357486540544
+ds1,12.5_type_0,43,New_Riboflavin_Data/12.5/Capture_1055.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds1_F/12.5_type_0/43.png,1055,ds1_12.5_type_0_43_real.png,354,5.834365458671611
+ds1,50_type_0,42,New_Riboflavin_Data/50/Capture_484.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds1_F/50_type_0/42.png,484,ds1_50_type_0_42_real.png,186,4.392042984823367
+ds1,50_type_0,43,New_Riboflavin_Data/50/Capture_218.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds1_F/50_type_0/43.png,218,ds1_50_type_0_43_real.png,186,4.842241103797452
+ds2,1,42,Riboflavin_NAOH_Water_Dilution/1/Capture_1836.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds2_F/1/42.png,1836,ds2_1_42_real.png,980,4.9614608794573725
+ds2,1,43,Riboflavin_NAOH_Water_Dilution/1/Capture_1702.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds2_F/1/43.png,1702,ds2_1_43_real.png,980,5.97594653539215
+ds2,12.5,42,Riboflavin_NAOH_Water_Dilution/12.5/Capture_17.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds2_F/12.5/42.png,17,ds2_12.5_42_real.png,720,18.61489608286228
+ds2,12.5,43,Riboflavin_NAOH_Water_Dilution/12.5/Capture_610.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds2_F/12.5/43.png,610,ds2_12.5_43_real.png,720,9.215337186508895
+ds2,50,42,Riboflavin_NAOH_Water_Dilution/50/Capture_49.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds2_F/50/42.png,49,ds2_50_42_real.png,885,4.958082280932577
+ds2,50,43,Riboflavin_NAOH_Water_Dilution/50/Capture_522.bmp,/workspace/eval_results_diagnostics/descriptor_pilot_v3/images/ds2_F/50/43.png,522,ds2_50_43_real.png,885,4.803096909149983
