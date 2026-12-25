@@ -1,0 +1,72 @@
+order,descriptor,family,reduced63,training_key,common46
+1,area_fraction,Morphology,True,area_fraction,False
+2,edge_density,Morphology,True,edge_density,False
+3,num_clusters,Morphology,True,outside F,True
+4,mean_cluster_area,Morphology,True,outside F,True
+5,mean_eccentricity,Morphology,True,mean_eccentricity,False
+6,mean_intensity,Intensity,True,mean_intensity,False
+7,std_intensity,Intensity,True,std_intensity,False
+8,skew,Intensity,True,skew,False
+9,kurtosis,Intensity,True,kurtosis,False
+10,skeleton_length,Topology,True,skeleton_length,False
+11,skeleton_branches,Topology,True,outside F,True
+12,skeleton_endpoints,Topology,True,outside F,True
+13,mean_thickness,Morphology,True,mean_thickness,False
+14,max_thickness,Morphology,True,max_thickness,False
+15,contrast,Other texture,True,outside F,True
+16,energy,Other texture,True,outside F,True
+17,correlation,Other texture,True,outside F,True
+18,mean_local_std,Other texture,True,mean_local_std,False
+19,std_local_std,Other texture,True,std_local_std,False
+20,fractal_dim,Morphology,True,fractal_dim,False
+21,mean_log_fft_magnitude,Other texture,True,fft_energy,False
+22,gabor_ang0_f0.1_mean,Gabor means,False,outside F,False
+23,gabor_ang0_f0.1_std,Gabor,True,outside F,True
+24,gabor_ang0_f0.1_energy,Gabor,True,outside F,True
+25,gabor_ang0_f0.1_max,Gabor,True,outside F,True
+26,gabor_ang0_f0.1_skew,Gabor,True,outside F,True
+27,gabor_ang0_f0.3_mean,Gabor means,False,outside F,False
+28,gabor_ang0_f0.3_std,Gabor,True,outside F,True
+29,gabor_ang0_f0.3_energy,Gabor,True,outside F,True
+30,gabor_ang0_f0.3_max,Gabor,True,outside F,True
+31,gabor_ang0_f0.3_skew,Gabor,True,outside F,True
+32,gabor_ang45_f0.1_mean,Gabor means,False,outside F,False
+33,gabor_ang45_f0.1_std,Gabor,True,outside F,True
+34,gabor_ang45_f0.1_energy,Gabor,True,outside F,True
+35,gabor_ang45_f0.1_max,Gabor,True,outside F,True
+36,gabor_ang45_f0.1_skew,Gabor,True,outside F,True
+37,gabor_ang45_f0.3_mean,Gabor means,False,outside F,False
+38,gabor_ang45_f0.3_std,Gabor,True,outside F,True
+39,gabor_ang45_f0.3_energy,Gabor,True,outside F,True
+40,gabor_ang45_f0.3_max,Gabor,True,outside F,True
+41,gabor_ang45_f0.3_skew,Gabor,True,outside F,True
+42,gabor_ang90_f0.1_mean,Gabor means,False,outside F,False
+43,gabor_ang90_f0.1_std,Gabor,True,outside F,True
+44,gabor_ang90_f0.1_energy,Gabor,True,outside F,True
+45,gabor_ang90_f0.1_max,Gabor,True,outside F,True
+46,gabor_ang90_f0.1_skew,Gabor,True,outside F,True
+47,gabor_ang90_f0.3_mean,Gabor means,False,outside F,False
+48,gabor_ang90_f0.3_std,Gabor,True,outside F,True
+49,gabor_ang90_f0.3_energy,Gabor,True,outside F,True
+50,gabor_ang90_f0.3_max,Gabor,True,outside F,True
+51,gabor_ang90_f0.3_skew,Gabor,True,outside F,True
+52,gabor_ang135_f0.1_mean,Gabor means,False,outside F,False
+53,gabor_ang135_f0.1_std,Gabor,True,outside F,True
+54,gabor_ang135_f0.1_energy,Gabor,True,outside F,True
+55,gabor_ang135_f0.1_max,Gabor,True,outside F,True
+56,gabor_ang135_f0.1_skew,Gabor,True,outside F,True
+57,gabor_ang135_f0.3_mean,Gabor means,False,outside F,False
+58,gabor_ang135_f0.3_std,Gabor,True,outside F,True
+59,gabor_ang135_f0.3_energy,Gabor,True,outside F,True
+60,gabor_ang135_f0.3_max,Gabor,True,outside F,True
+61,gabor_ang135_f0.3_skew,Gabor,True,outside F,True
+62,solidity,Morphology,True,outside F,True
+63,aspect_ratio,Morphology,True,outside F,True
+64,lcc_fraction,Morphology,True,outside F,True
+65,euler_number,Topology,True,outside F,True
+66,junctions_per_1000px,Topology,True,outside F,True
+67,lacunarity,Morphology,True,lacunarity,False
+68,orientation_coherence,Morphology,True,outside F,False
+69,laplacian_variance,Other texture,True,outside F,True
+70,high_freq_power_fraction,Other texture,True,outside F,True
+71,lab_b_mean,Color,True,lab_b_mean,False

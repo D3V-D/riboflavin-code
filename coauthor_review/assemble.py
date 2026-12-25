@@ -33,7 +33,7 @@ def source_bytes(path, digest):
 
 
 def assemble():
-    target = HERE / "Coauthor_review.zip"
+    target = HERE / "Coauthor_review_F_benchmarks.zip"
     with (HERE / "Source_index.csv").open(encoding="utf-8-sig", newline="") as index:
         rows = list(csv.reader(index))[1:]
     if target.exists():
@@ -43,8 +43,11 @@ def assemble():
             for _, path, _, _, digest, status in rows:
                 if status == "Included":
                     archive.writestr("sources/" + path, source_bytes(path, digest))
-            for name in ("Results.pdf", "Review.xlsx", "Review_order.md", "Source_index.csv", "build.py"):
-                archive.write(HERE / name, name)
+            archive.write(HERE.parent / "run_ml_benchmarks.py", "run_ml_benchmarks.py")
+            for name in ("Results.pdf", "Reading_copy.pdf", "README.md", "Review.xlsx", "Review_order.md", "Source_index.csv", "real_reference.py", "build_final.py", "compare_rf.py"):
+                archive.write(HERE / name, "coauthor_review/" + name)
+            for table in sorted((HERE / "tables").glob("*.csv")):
+                archive.write(table, "coauthor_review/tables/" + table.name)
         except Exception:
             archive.close()
             target.unlink()
