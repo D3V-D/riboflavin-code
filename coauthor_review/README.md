@@ -1,6 +1,6 @@
 # Model F coauthor review
 
-Start with the [26-page reading copy](Reading_copy.pdf). For a closer look at the microscopy plates, use [Results.pdf](Results.pdf). The two PDFs contain the same measurements. The [compact packet](For_coauthors.zip) includes the reading copy, workbook, checklist and supporting tables.
+Start with the [28-page reading copy](Reading_copy.pdf). For a closer look at the microscopy plates, use [Results.pdf](Results.pdf). The two PDFs contain the same measurements. The [compact packet](For_coauthors.zip) includes the reading copy, workbook, checklist and supporting tables.
 
 ## How to review
 
@@ -10,6 +10,8 @@ Start with the [26-page reading copy](Reading_copy.pdf). For a closer look at th
 4. Check the example selection records against the plates on pages 14–20. Use pages 21–22 for decisions on interpretation, limitations and provenance.
 
 5. Review pages 23–26 for paired RF changes, baseline performance, feature subsets and permutation importance. Extract the entire packet so relative links work. Fold IDs in the benchmark files run from 0 to 4. The paired comparison and reference use 1 to 5.
+
+6. Review pages 27–28 for buffered RF-63, real split references, Model F nearest neighbors and frozen VAE reconstruction. The [control methods](../standard_methods/controls/README.md) describe the reference populations and reproducibility checks.
 
 ## Verify the numbers
 
@@ -27,4 +29,4 @@ python standard_methods/replicate_f/audit_tables.py
 
 - Run `python -m coauthor_review.real_reference` to recompute the CPU reference using the project environment.
 - Run `python -m coauthor_review.build_final` with the original and generated images available. This requires the analysis environment plus ReportLab, PyMuPDF and XlsxWriter. It replaces the PDFs, workbook, guide, index, derived tables and compact packet. The older build.py produces the historical review only.
-- Run `python coauthor_review/assemble.py` to create Coauthor_review_F_benchmarks.zip with the indexed sources and both PDFs. It checks source hashes and refuses to overwrite an existing archive.
+- Run `python coauthor_review/assemble.py` to create Coauthor_review_F_controls.zip with the indexed sources and both PDFs. It checks source hashes and refuses to overwrite an existing archive.

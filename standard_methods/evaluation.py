@@ -58,11 +58,15 @@ def fourier(gray):
 
 
 def extract(path):
-    rgb = prepare(Path(path))
+    return extract_prepared(prepare(Path(path)))
+
+
+def extract_prepared(rgb, masks=None, *, final_schema=False):
+    """Allow cached 512-pixel decodes and external residual masks without changing historical callers."""
     gray = np.array(rgb.convert("L"))
     image = gray.astype(float)
-    mask = gray < THRES
-    core = measure.label(gray < CORE_THRES, connectivity=2)
+    mask, dense = (gray < THRES, gray < CORE_THRES) if masks is None else masks
+    core = measure.label(dense, connectivity=2)
     components = measure.regionprops_table(core, properties=("area", "eccentricity"))
     count = len(components["area"])
     foreground = image[mask]
@@ -106,5 +110,13 @@ def extract(path):
         (lab_b[mask] if mask.any() else lab_b).mean(dtype=float),
     ])
     if not np.isfinite(values).all():
-        raise ValueError(f"Nonfinite descriptor for {path}")
-    return dict(zip(NAMES, values, strict=True))
+        raise ValueError("Nonfinite descriptor in prepared image")
+    result = dict(zip(NAMES, values, strict=True))
+    if final_schema:
+        nodes = np.zeros_like(gray)
+        nodes[skeleton] = degree >= 3
+        count = cv2.connectedComponents(nodes, connectivity=8)[0] - 1
+        del result["branch_density"]
+        result["junctions_per_1000px"] = 1000 * count / max(length, 1)
+        result["mean_log_fft_magnitude"] = result.pop("fft_energy")
+    return result

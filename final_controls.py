@@ -14,13 +14,18 @@ O=Path('eval_results_replication/controls')
 O.mkdir(parents=True,exist_ok=True)
 cv2.setNumThreads(1)
 def read(f):return pd.read_csv(f,dtype={'key':str})
-def save(n,x):
-    x=pd.DataFrame(x);finite(x);x.to_csv(O/(n+'.csv'),index=False)
+def save(n,x,out=O):
+    x=pd.DataFrame(x);finite(x);x.to_csv(out/(n+'.csv'),index=False)
     print(n,len(x))
 def blocked():
+    from run_ml_benchmarks import corrected
+    from standard_methods.pilot.score import red
+    out=Path('standard_methods/controls')
+    out.mkdir(parents=True,exist_ok=True)
+    assert len(red)==63 and {'junctions_per_1000px','high_freq_power_fraction','mean_log_fft_magnitude'} <= set(red)
     rows=[];pred=[]
     for ds in ['ds1','ds2']:
-        r=read(D/(ds+'_real.csv'))
+        r,_=corrected(ds)
         for fold,(a,b) in enumerate(splits(r,'blocked')):
             for gap in (0,5,10,20):
                 keep=np.ones(len(r),bool)
@@ -30,15 +35,20 @@ def blocked():
                     keep[ids[max(0,ix.min()-gap):ix.max()+gap+1]]=False
                 assert not keep[b].any()
                 if gap==0:assert np.array_equal(np.where(keep)[0],a)
-                sc,c,m=fit(r[keep],names=RED)
-                x=sc.transform(r.iloc[b][RED].values)
+                sc,c,m=fit(r[keep],names=red)
+                x=sc.transform(r.iloc[b][red].values)
                 y=r.label.values[b];p=c.predict(x).astype(float);z=m.predict(x)
                 info=dict(ds=ds,fold=fold,buffer=gap)
                 rows.append(dict(**info,train=keep.sum(),test=len(b),accuracy=(y==p).mean(),macro_f1=f1_score(y.astype(str),p.astype(str),average='macro'),mae=abs(y-z).mean(),r2=r2_score(y,z)))
                 pred.append(r.iloc[b][['path','label']].assign(**info,pred=p,estimate=z))
                 print(info)
-    save('buffered_folds',rows);save('buffered_predictions',pd.concat(pred))
-    save('buffered_summary',pd.DataFrame(rows).groupby(['ds','buffer'])[['accuracy','macro_f1','mae','r2']].agg(['mean','std']).pipe(flat))
+    summary=pd.DataFrame(rows).groupby(['ds','buffer'])[['accuracy','macro_f1','mae','r2']].agg(['mean','std']).pipe(flat)
+    ref=read('coauthor_review/tables/rf_comparison.csv').query("spec == 63 and split == 'blocked'").set_index('dataset')
+    zero=summary.query('buffer == 0').set_index('ds')
+    for metric in ['accuracy','macro_f1','mae','r2']:
+        np.testing.assert_allclose(zero[metric+'_mean'],ref.loc[zero.index,metric+'_corrected_mean'],atol=1e-10,rtol=0)
+    save('buffered_folds',rows,out);save('buffered_predictions',pd.concat(pred),out)
+    save('buffered_summary',summary,out)
 def flat(t):
     t.columns=['_'.join(i) for i in t.columns];return t.reset_index()
 def external(d):
@@ -106,6 +116,9 @@ def grids():
     out.save(O/'external_grayscale.png')
     (O/'grid_sources.json').write_text(json.dumps(pairs,indent=2))
 if __name__=='__main__':
+    if sys.argv[1:]==['blocked']:
+        blocked()
+        sys.exit()
     import traceback
     failures=[]
     for fn in [grids,lambda:vae(False),blocked,lambda:vae(True)]:

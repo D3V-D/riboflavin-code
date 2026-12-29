@@ -2,7 +2,7 @@
 
 Study snapshot [def0618](https://github.com/D3V-D/riboflavin-code/tree/def061858610f778ee8fa96ffcd42ffeaac7dd22). Read Results.pdf first and use the Code review worksheet to record evidence, open issues and decisions. This is a suggested sequence for scientific review.
 
-Pages 23–26 and the local benchmark scripts supplement the frozen study. Extract the entire packet before opening relative links. The old root-level benchmark CSVs are historical. Use standard_methods/benchmarks for the corrected results.
+Pages 23–28 and the local benchmark and control scripts supplement the frozen study. Extract the entire packet before opening relative links. Use standard_methods/benchmarks and standard_methods/controls for corrected results. Older scripts and CSVs are historical.
 
 ## Before opening the code
 
@@ -37,7 +37,7 @@ Expected output includes 288 target checks, 10,800 indexed fields and 5,398 matc
 
 ## Measures
 
-- [ ] 06  [standard_methods/evaluation.py](https://github.com/D3V-D/riboflavin-code/blob/def061858610f778ee8fa96ffcd42ffeaac7dd22/standard_methods/evaluation.py) — Audit masks, connected components, Zhang skeleton, neighbor counts, Euclidean distances, GLCM, local windows and spectral power. Check empty-field behavior.
+- [ ] 06  [standard_methods/evaluation.py](../standard_methods/evaluation.py) — Audit masks, connected components, Zhang skeleton, neighbor counts, Euclidean distances, GLCM, local windows and spectral power. Check empty-field behavior.
 
 - [ ] 07  [standard_methods/selection/measure.py](https://github.com/D3V-D/riboflavin-code/blob/def061858610f778ee8fa96ffcd42ffeaac7dd22/standard_methods/selection/measure.py) — Verify 8-connected merging of adjacent junction pixels. Check the 1,000-pixel denominator, FFT normalization, DC treatment and Lab conversion.
 
@@ -107,9 +107,19 @@ Expected output includes 288 target checks, 10,800 indexed fields and 5,398 matc
 
 - [ ] 34  [eval_results_replication_F/analysis/effects.csv](https://github.com/D3V-D/riboflavin-code/blob/def061858610f778ee8fa96ffcd42ffeaac7dd22/eval_results_replication_F/analysis/effects.csv) — Check full, pilot and remaining subsets separately. Reproduce the direction of the fidelity and diversity changes for each dataset.
 
+## Controls
+
+- [ ] 35  [final_controls.py](../final_controls.py) — Check blocked() uses corrected RF-63. Compare the zero-gap row in each dataset with the paired benchmark and verify buffers remove only training rows.
+
+- [ ] 36  [standard_methods/reference_controls.py](../standard_methods/reference_controls.py) — Check first versus last blocks, 20 random splits, cohort SDs and equal family weights. Check all 5,400 F fields against prepared RGB hashes and the within-cohort leave-one-out threshold.
+
+- [ ] 37  [standard_methods/cache_external_vae.py](../standard_methods/cache_external_vae.py) — Verify source pixel hashes and decoded brightness on all 800 external fields. Check deterministic latent mode and archive order.
+
+- [ ] 38  [standard_methods/control_fields.py](../standard_methods/control_fields.py) — Check real and reconstructed fields use the same descriptor definitions and masks within each modality. Distinguish full-cohort and paired reference W* from paired absolute standardized differences.
+
 ## Reporting
 
-- [ ] 35  [coauthor_review/build_final.py](build_final.py) — Check field selection, confusion-matrix denominators, regression fits, units, captions, source links and rounding in Results.pdf.
+- [ ] 39  [coauthor_review/build_final.py](build_final.py) — Check field selection, confusion-matrix denominators, regression fits, units, captions, source links and rounding in Results.pdf.
 
 ## Additional checks for retained claims
 

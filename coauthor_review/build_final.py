@@ -59,18 +59,23 @@ step('RF','coauthor_review/compare_rf.py','Match both descriptor versions on fil
 step('RF','coauthor_review/real_reference.py','Review the corrected-schema five-fold real-image comparison. Check that real validation and synthetic transfer have different denominators.')
 step('Analysis',S+'replicate_f/analysis.py','Verify paired seed differences, concentration resampling, the 16/47 split and the use of sample SD across three training seeds.')
 step('Analysis',A+'effects.csv','Check full, pilot and remaining subsets separately. Reproduce the direction of the fidelity and diversity changes for each dataset.')
+step('Controls','final_controls.py','Check blocked() uses corrected RF-63. Compare the zero-gap row in each dataset with the paired benchmark and verify buffers remove only training rows.')
+step('Controls',S+'reference_controls.py','Check first versus last blocks, 20 random splits, cohort SDs and equal family weights. Check all 5,400 F fields against prepared RGB hashes and the within-cohort leave-one-out threshold.')
+step('Controls',S+'cache_external_vae.py','Verify source pixel hashes and decoded brightness on all 800 external fields. Check deterministic latent mode and archive order.')
+step('Controls',S+'control_fields.py','Check real and reconstructed fields use the same descriptor definitions and masks within each modality. Distinguish full-cohort and paired reference W* from paired absolute standardized differences.')
 step('Reporting','coauthor_review/build_final.py','Check field selection, confusion-matrix denominators, regression fits, units, captions, source links and rounding in Results.pdf.')
 supp=['standard_methods/METHODS.md','standard_methods/comparison/README.md','standard_methods/selection/summary.md',
  'standard_methods/checks.py','standard_methods/extract.py','standard_methods/calibrate.py','standard_methods/compare_stats.py',
  'standard_methods/compare_grad.py','standard_methods/selection/report.py','standard_methods/selection/verify.py',
  'standard_methods/pilot/check.py','standard_methods/pilot/sensitivity.py','standard_methods/requirements.txt',
  'final_replicate.py','eval_results_diagnostics/harmonized_pilot/objective.py','eval_results_diagnostics/surrogate_v2/structural_v2.py']
+local_scripts=['run_ml_benchmarks.py','final_controls.py',S+'evaluation.py',S+'reference_controls.py',S+'cache_external_vae.py',S+'control_fields.py']
 def link(path):
- if path=='run_ml_benchmarks.py':return '../'+path
+ if path in local_scripts:return '../'+path
  return path.split('/',1)[1] if path.startswith('coauthor_review/') else base+path
 guide=['# Code review order for the Model F replication','',
  'Study snapshot [def0618]('+base.replace('/blob/','/tree/')[:-1]+'). Read Results.pdf first and use the Code review worksheet to record evidence, open issues and decisions. This is a suggested sequence for scientific review.','',
- 'Pages 23–26 and the local benchmark scripts supplement the frozen study. Extract the entire packet before opening relative links. The old root-level benchmark CSVs are historical. Use standard_methods/benchmarks for the corrected results.','',
+ 'Pages 23–28 and the local benchmark and control scripts supplement the frozen study. Extract the entire packet before opening relative links. Use standard_methods/benchmarks and standard_methods/controls for corrected results. Older scripts and CSVs are historical.','',
  '## Before opening the code','',
  '- Confirm stock fractions of 1, 6.25, 12.5, 25, 50 and 100 percent against the lab notebook. Confirm the dilution media and the meaning of each concentration unit.',
  '- Identify slide, droplet and crystal grouping if records permit. Multiple fields may share one crystal. Capture blocking cannot establish independent experimental replicates.',
@@ -100,6 +105,12 @@ sheets={'Effects':A+'effects.csv','Targets':A+'feature_validation.csv','Schema':
  'Controls':R+'reused.csv','Pilot':P+'results_BCDEFG/summary.csv','Alternatives':S+'comparison/summary.csv',
  'Perturbations':S+'selection/sensitivity.csv','Junction checks':S+'selection/junction_controls.csv'}
 B=S+'benchmarks/'
+K=S+'controls/'
+sheets['VAE descriptors']=K+'vae_descriptors.csv'
+sheets.update({'Buffer':K+'buffered_summary.csv','Buffer folds':K+'buffered_folds.csv',
+ 'Real floor':K+'real_reference.csv','Floor cohorts':K+'real_reference_cohorts.csv',
+ 'F neighbors':K+'memorization_summary.csv','Neighbor cohorts':K+'memorization_cohorts.csv',
+ 'VAE':K+'vae_summary.csv','VAE cohorts':K+'vae_cohorts.csv','VAE pairs':K+'vae_pairs.csv'})
 sheets.update({'RF comparison':T+'rf_comparison.csv','RF paired folds':T+'rf_paired_folds.csv',
  'Benchmark':B+'benchmark_summary.csv','Benchmark folds':B+'benchmark_folds.csv',
  'Ablation':B+'ablation_summary.csv','Ablation folds':B+'ablation_folds.csv',
@@ -162,6 +173,8 @@ for ds in real:sources.update([R+ds+'_F.json',S+'results/'+ds+'_real.csv',P+ds+'
 sources.update(p.as_posix() for p in Path(R).glob('*/images/generation_log.csv'))
 sources.add(P+'images/generation_log.csv')
 sources.update(['benchmark_folds.csv','features_ds1_naoh_512.csv','features_ds2_water_512.csv'])
+sources.update(p.as_posix() for p in Path(K).glob('*.csv'))
+sources.update([K+'README.md','external_phase2/config_external.py'])
 index=[]
 for path in sorted(sources):
  b=Path(path).read_bytes()
@@ -244,7 +257,7 @@ def src(*ns):
   p=sheets.get(n,n)
   label=(n+'   /   ' if n in sheets else '')+p
   txt(L,y,label,8.5,'Helvetica',blue)
-  if not p.startswith(('coauthor_review/',B)) and p!='run_ml_benchmarks.py':c.linkURL(base+p,(L,y-2,W-L,y+9),relative=0)
+  if not p.startswith(('coauthor_review/',B,K)) and p not in local_scripts:c.linkURL(base+p,(L,y-2,W-L,y+9),relative=0)
   y-=13
  y-=3
 def tab(labels,rows,height=17,sz=10,lf=1):
@@ -284,7 +297,7 @@ para('Both arms use one adapter per cohort and training seed. The control uses s
 summary([main[i] for i in [0,3,4,7]])
 note('Equal weighting across 18 cohorts. SD is the sample SD of the three training-seed means. Smaller W* indicates closer distributions. A diversity ratio of one matches the real spread.')
 h('Reading order')
-tab('Pages|Review question|Workbook',[v.split('|') for v in ['2–4|Measurement definitions and validation|Schema, Targets','5–6|Training and paired analysis|Training checks, Paired seeds','7–10|Datasets, seeds, cohorts and uncertainty|Effects, Cohorts','11–13|RF reference and transfer|RF folds, Pooled RF','14–20|Microscopy and seed sensitivity|Examples','21–22|Selection and author decisions|Pilot, Code review','23–26|Corrected real-image benchmarks|Benchmark, Ablation, Importance']],20,10,3)
+tab('Pages|Review question|Workbook',[v.split('|') for v in ['2–4|Measurement definitions and validation|Schema, Targets','5–6|Training and paired analysis|Training checks, Paired seeds','7–10|Datasets, seeds, cohorts and uncertainty|Effects, Cohorts','11–13|RF reference and transfer|RF folds, Pooled RF','14–20|Microscopy and seed sensitivity|Examples','21–22|Selection and author decisions|Pilot, Code review','23–26|Corrected real-image benchmarks|Benchmark, Ablation, Importance','27–28|Buffered CV, real references, copying and VAE|Buffer, Real floor, F neighbors, VAE']],20,10,3)
 h('What to record')
 para('Use the workbook to assign reviewers and record the source row, check performed and any objections. The guide lists the functions to inspect. The earlier Dynamic V2 report remains available as a separate historical record.')
 src('Effects',S+'FINAL_METHODS.md')
@@ -554,7 +567,38 @@ for ds in ['ds1','ds2']:
 para('Mean foreground Lab b* ranks first for both tasks in both datasets. The image signal could include sample color and acquisition conditions. The RF scores alone cannot separate those contributions from morphology.')
 note('Correlated measurements can substitute for one another. Shuffling can also produce combinations absent from the real data. Use these ranks as model diagnostics. All 71 ranks and fold SDs are in the workbook.')
 src('Importance','Importance folds')
-assert y>37 and len(pages)==26,(y,len(pages))
+page('Controls','Capture order and real-field variability',
+     'The first control changes how close training fields may be to test fields in capture order. The second measures how much two real samples differ within the same cohort. Neither design identifies independent crystals.')
+h('Buffered five-fold RF-63')
+para('Within each concentration, remove up to the stated number of training captures on each side of a contiguous test block. The test fields stay fixed. Values are fold means ± sample SD. MAE is in percentage points.')
+buf=data('Buffer')
+tab('Dataset|Buffer|Accuracy (%)|Macro-F1|MAE|R²',[[r.ds.upper(),r.buffer,*[
+ f'{getattr(r,m+"_mean")*k:.{d}f} ± {getattr(r,m+"_std")*k:.{d}f}' for m,k,d in
+ [('accuracy',100,2),('macro_f1',1,3),('mae',1,2),('r2',1,3)]]] for r in buf.itertuples()],20,10)
+note('The zero-buffer rows reproduce all four corrected blocked RF-63 means on page 23. Increasing the buffer also reduces the number of training examples.')
+h('Within-cohort family W*')
+floor=data('Real floor').pivot(index='ds',columns='scheme',values='W_family')
+tab('Dataset|Real random|Real blocked|Model F ± seed SD',[
+ [ds.upper(),f'{r.random:.4f}',f'{r.blocked:.4f}',f'{metric("W_family",ds).F:.4f} ± {metric("W_family",ds).F_sd:.4f}'] for ds,r in floor.iterrows()],23,11)
+para('Use up to 100 fields per side. Compare the first and last fields in capture order, or two disjoint samples from each of 20 random permutations. Divide each distance by the full real cohort SD, then average within the six families and across cohorts.')
+note('Model F uses the full real cohort as its reference. The real splits provide context for sampling and order effects. They are not a matched null distribution or an acceptance threshold.')
+src('Buffer','Buffer folds','Real floor','Floor cohorts')
+page('Controls','Nearest neighbors and frozen reconstruction',
+     'The copying screen includes every generated F image from three training seeds, including replacement generations. Paired arm comparisons elsewhere in this report use only matched slots.')
+h('Model F compared with real training fields')
+tab('Dataset|Generated|RGB matches|Below real p01|Median ratio',[
+ [r.ds.upper(),f'{r.n:,}',r.pixel_matches,r.below_real_p01,f'{r.median_cohort_ratio:.3f}'] for r in data('F neighbors').itertuples()],22,11)
+para('Compare SHA-256 hashes of prepared RGB pixels against all 8,262 real fields. Within each cohort, compute nearest real neighbors in 63 dimensions scaled by real SDs. The cutoff is the first percentile of real leave-one-out distances. The last column summarizes the cohort ratios of median generated-to-real and real-to-real distances.')
+note('This screen detects exact copies and very close descriptor matches. It cannot exclude transformed copies, local reuse or other kinds of memorization.')
+h('Frozen SD 1.5 VAE')
+para('Encode each source, take the latent mode and decode with frozen weights. Use 100 paired fields per cohort. All distances use the full real cohort SD. Columns show family W* against all real fields and against only the paired originals, followed by mean absolute paired differences in SD units.')
+labels={'ds1':'DS1','ds2':'DS2','agrochemical':'Agrochemical','cephalexin':'Cephalexin'}
+tab('Dataset|Features|W* full|W* paired|Paired abs. delta',[
+ [labels[r.ds],r.features,f'{r.W_family_full:.4f}',f'{r.W_family_paired:.4f}',f'{r.paired_abs_z:.4f}'] for r in data('VAE').itertuples()],22,10.5)
+para('Riboflavin uses 63 features in six families. The grayscale external fields use 62 features in five families, omitting color and retaining their bright-object residual masks. Paired differences weight descriptors equally, then average over fields and cohorts.')
+note('Compare within each modality. The VAE control measures reconstruction error in isolation and cannot apportion generation error between the VAE and the denoising model.')
+src('F neighbors','Neighbor cohorts','VAE','VAE cohorts')
+assert y>37 and len(pages)==28,(y,len(pages))
 c.save()
 (O/'draft.pdf').replace(O/'Results.pdf')
 with pdf.open(O/'Results.pdf') as doc:
@@ -567,5 +611,7 @@ with zipfile.ZipFile(O/'For_coauthors.zip','w',zipfile.ZIP_DEFLATED) as z:
  for name in sorted((O/'tables').glob('*.csv')):z.write(name,str(name))
 
  z.write(O/'compare_rf.py',str(O/'compare_rf.py'))
- z.write('run_ml_benchmarks.py')
+ for path in local_scripts:z.write(path)
+ z.write(K+'README.md')
+ for path in sorted(Path(K).glob('*.csv')):z.write(path)
  for name in sorted(Path(B).glob('*.csv')):z.write(name)
