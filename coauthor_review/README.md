@@ -1,6 +1,6 @@
 # Model F coauthor review
 
-Start with the [28-page reading copy](Reading_copy.pdf). For a closer look at the microscopy plates, use [Results.pdf](Results.pdf). The two PDFs contain the same measurements. The [compact packet](For_coauthors.zip) includes the reading copy, workbook, checklist and supporting tables.
+Start with the [33-page reading copy](Reading_copy.pdf). For a closer look at the microscopy plates, use [Results.pdf](Results.pdf). The two PDFs contain the same measurements. The [compact packet](For_coauthors.zip) includes the reading copy, workbook, checklist and supporting tables.
 
 ## How to review
 
@@ -13,9 +13,11 @@ Start with the [28-page reading copy](Reading_copy.pdf). For a closer look at th
 
 6. Review pages 27–28 for buffered RF-63, real split references, Model F nearest neighbors and frozen VAE reconstruction. The [control methods](../standard_methods/controls/README.md) describe the reference populations and reproducibility checks.
 
+7. Review pages 29?33 for the corrected OpenCrystalData controls, model comparisons and grayscale examples. The [interactive comparison](../external_phase2/corrected_schema/comparison.html) includes 138 rows for individual cohorts and summaries. The external model labels describe the original training objectives. Only their evaluation was updated.
+
 ## Verify the numbers
 
-The analysis snapshot is [def0618](https://github.com/D3V-D/riboflavin-code/tree/def061858610f778ee8fa96ffcd42ffeaac7dd22). The corrected real-image benchmark and paired comparison supplement this snapshot. The historical root CSVs remain unchanged. Use standard_methods/benchmarks for corrected baselines. The two reference splits use the same corrected measurement definitions as the transfer analysis. The [earlier packet](https://github.com/D3V-D/riboflavin-code/tree/def061858610f778ee8fa96ffcd42ffeaac7dd22/coauthor_review) preserves the historical controls and external experiments separately. Check their measurement definitions before citing them.
+The analysis snapshot is [b6dd3ab](https://github.com/D3V-D/riboflavin-code/tree/b6dd3abcc60e2af172ccb241b63d013243e19a04). The corrected real-image benchmark and paired comparison supplement this snapshot. The historical root CSVs remain unchanged. Use standard_methods/benchmarks for corrected baselines. The two reference splits use the same corrected measurement definitions as the transfer analysis. The [earlier packet](https://github.com/D3V-D/riboflavin-code/tree/def061858610f778ee8fa96ffcd42ffeaac7dd22/coauthor_review) preserves the historical controls and external experiments separately. Check their measurement definitions before citing them.
 
 From the analysis checkout or the extracted full archive's sources directory, run the following with Python, NumPy and pandas.
 
@@ -28,5 +30,5 @@ python standard_methods/replicate_f/audit_tables.py
 ## Rebuild from the repository root
 
 - Run `python -m coauthor_review.real_reference` to recompute the CPU reference using the project environment.
-- Run `python -m coauthor_review.build_final` with the original and generated images available. This requires the analysis environment plus ReportLab, PyMuPDF and XlsxWriter. It replaces the PDFs, workbook, guide, index, derived tables and compact packet. The older build.py produces the historical review only.
-- Run `python coauthor_review/assemble.py` to create Coauthor_review_F_controls.zip with the indexed sources and both PDFs. It checks source hashes and refuses to overwrite an existing archive.
+- Run `python -m coauthor_review.build_final` with the original and generated images and the frozen external VAE array available. Set `VAE_CACHE` if the verified array is outside `/tmp/ocd_vae_f_verified.npy`. The [external methods](../external_phase2/corrected_schema/README.md) describe how to check those tables independently. This requires the analysis environment plus ReportLab, PyMuPDF and XlsxWriter. It replaces the PDFs, workbook, guide, index, derived tables and compact packet. The older build.py produces the historical review only.
+- Run `python coauthor_review/assemble.py` to create Coauthor_review_external.zip with the indexed sources and both PDFs. It checks source hashes and refuses to overwrite an existing archive.

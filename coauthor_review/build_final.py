@@ -9,14 +9,15 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from features import prepare
 from standard_methods.pilot.score import all71,red,common,families
 O=Path('coauthor_review')
-H='def061858610f778ee8fa96ffcd42ffeaac7dd22'
+H='b6dd3abcc60e2af172ccb241b63d013243e19a04'
+E='external_phase2/corrected_schema/'
 base='https://github.com/D3V-D/riboflavin-code/blob/'+H+'/'
 R='eval_results_replication_F/'
 S='standard_methods/'
 T='coauthor_review/tables/'
 P='eval_results_diagnostics/descriptor_pilot_v3/'
 A=R+'analysis/'
-OLD='https://github.com/D3V-D/riboflavin-code/tree/'+H+'/coauthor_review'
+OLD='https://github.com/D3V-D/riboflavin-code/tree/def061858610f778ee8fa96ffcd42ffeaac7dd22/coauthor_review'
 def read(p):return pd.read_csv(p,dtype={'key':str})
 def save(t,name):
  assert not t.isna().any().any()
@@ -63,6 +64,12 @@ step('Controls','final_controls.py','Check blocked() uses corrected RF-63. Compa
 step('Controls',S+'reference_controls.py','Check first versus last blocks, 20 random splits, cohort SDs and equal family weights. Check all 5,400 F fields against prepared RGB hashes and the within-cohort leave-one-out threshold.')
 step('Controls',S+'cache_external_vae.py','Verify source pixel hashes and decoded brightness on all 800 external fields. Check deterministic latent mode and archive order.')
 step('Controls',S+'control_fields.py','Check real and reconstructed fields use the same descriptor definitions and masks within each modality. Distinguish full-cohort and paired reference W* from paired absolute standardized differences.')
+step('OpenCrystalData',E+'extract.py','Check archive hashes, grayscale pixels, residual masks above 12 and 24, and final_schema=True. Verify 3,335 real, 800 decoded and 3,179 generated fields.')
+step('OpenCrystalData','external_phase2/detail_loss.py','Identify the original external training terms. The corrected descriptors enter evaluation only. These four arms are separate from riboflavin Model F.')
+step('OpenCrystalData',E+'score.py','Verify the five family means, cohort SDs, 100 paired sources per cohort and ordered versus shuffled series splits. Reconcile VAE results with page 28.')
+step('OpenCrystalData',E+'availability.csv','Check 21 exhausted generation slots at needle_5 and zero missing saved images. Review the seed intersection and the sensitivity analysis excluding this cohort.')
+step('OpenCrystalData',E+'analysis/compare_cohorts.csv','Compare all images and paired seeds. Examine changes in W, topology, texture and each redefined measurement. Check the sign of the offset effect within each cohort.')
+step('OpenCrystalData',E+'descriptor_audit.csv','Distinguish changes in raw values from changes in distances. Confirm that only junctions and high-frequency power differ beyond 1e-6 in any frame.')
 step('Reporting','coauthor_review/build_final.py','Check field selection, confusion-matrix denominators, regression fits, units, captions, source links and rounding in Results.pdf.')
 supp=['standard_methods/METHODS.md','standard_methods/comparison/README.md','standard_methods/selection/summary.md',
  'standard_methods/checks.py','standard_methods/extract.py','standard_methods/calibrate.py','standard_methods/compare_stats.py',
@@ -74,7 +81,8 @@ def link(path):
  if path in local_scripts:return '../'+path
  return path.split('/',1)[1] if path.startswith('coauthor_review/') else base+path
 guide=['# Code review order for the Model F replication','',
- 'Study snapshot [def0618]('+base.replace('/blob/','/tree/')[:-1]+'). Read Results.pdf first and use the Code review worksheet to record evidence, open issues and decisions. This is a suggested sequence for scientific review.','',
+ 'Study snapshot ['+H[:7]+']('+base.replace('/blob/','/tree/')[:-1]+'). Read the report first and use the Code review worksheet to record evidence, open issues and decisions. This is a suggested sequence for scientific review.','',
+ 'Pages 29–33 cover OpenCrystalData. Use the [interactive comparison](../external_phase2/corrected_schema/comparison.html) and the external workbook sheets. Earlier external measurements are retained for comparison. Use the corrected scores for current tables.','',
  'Pages 23–28 and the local benchmark and control scripts supplement the frozen study. Extract the entire packet before opening relative links. Use standard_methods/benchmarks and standard_methods/controls for corrected results. Older scripts and CSVs are historical.','',
  '## Before opening the code','',
  '- Confirm stock fractions of 1, 6.25, 12.5, 25, 50 and 100 percent against the lab notebook. Confirm the dilution media and the meaning of each concentration unit.',
@@ -115,7 +123,44 @@ sheets.update({'RF comparison':T+'rf_comparison.csv','RF paired folds':T+'rf_pai
  'Benchmark':B+'benchmark_summary.csv','Benchmark folds':B+'benchmark_folds.csv',
  'Ablation':B+'ablation_summary.csv','Ablation folds':B+'ablation_folds.csv',
  'Importance':B+'permutation_importance.csv','Importance folds':B+'permutation_folds.csv'})
+sheets.update({'External arms':E+'analysis/summary.csv','External cohorts':E+'analysis/cohorts.csv',
+ 'External anchors':E+'anchors/summary.csv','Anchor cohorts':E+'anchors/cohorts.csv',
+ 'External VAE check':E+'vae_crosscheck.csv','External counts':E+'availability.csv',
+ 'External measurements':E+'descriptor_audit.csv','External descriptors':E+'analysis/descriptors.csv',
+ 'External changes':E+'analysis/compare_cohorts.csv','Anchor changes':E+'anchors/compare_cohorts.csv',
+ 'External comparison':E+'comparison.csv','External examples':T+'external_examples.csv'})
 def data(k):return read(sheets[k])
+from PIL import Image
+ext_arms=['unconstrained_0','dynamic_0','unconstrained_005','dynamic_005']
+ext_names=['Unc 0','Dyn 0','Unc 0.05','Dyn 0.05']
+ext_keys=['needle_0.1','needle_0.3','needle_0.5','needle_1','needle_3.5','needle_5','with_impurity','without_impurity']
+ext_labels=dict(zip(ext_keys,['0.1%','0.3%','0.5%','1%','3.5%','5%','With impurity','Without impurity']))
+ext_real,ext_dec,ext_gen=[read(E+k+'.csv') for k in ['real','vae','synthetic']]
+ext_cache=np.load(os.environ.get('VAE_CACHE','/tmp/ocd_vae_f_verified.npy'),mmap_mode='r')
+assert (len(ext_real),len(ext_dec),len(ext_gen),len(ext_cache))==(3335,800,3179,800)
+assert data('External counts').missing.sum()==0 and data('External counts').exhausted.sum()==21
+assert data('External VAE check').filter(like='_difference').abs().max().max()<1e-10
+ext_examples=[];ext_panels={}
+for k in ext_keys:
+ a=ext_dec[ext_dec.key==k].sort_values(['series','frame','path'])
+ assert len(a)==100
+ chosen=a.iloc[49]
+ gen=ext_gen[ext_gen.key==k]
+ shared=sorted(set.intersection(set(range(42,142)),*(set(gen[gen.arm==arm].seed) for arm in ext_arms)))
+ paired=data('External cohorts').query("key==@k and view=='paired'")
+ assert len(paired)==4 and paired.n.eq(len(shared)).all()
+ selected=shared[0]
+ real_row=ext_real[ext_real.path==chosen.path].iloc[0]
+ cases=[('real',real_row),('vae',chosen)]+[(arm,gen[(gen.arm==arm)&(gen.seed==selected)].iloc[0]) for arm in ext_arms]
+ ext_panels[k]=[]
+ for arm,r in cases:
+  im=Image.fromarray(ext_cache[r.name]).convert('L') if arm=='vae' else prepare(r.path).convert('L')
+  assert hashlib.sha256(im.tobytes()).hexdigest()==r.gray_sha256
+  ext_panels[k].append(im)
+  ext_examples.append(dict(key=k,arm=arm,path=r.path,gray_sha256=r.gray_sha256,
+      frame=chosen.frame if arm in ('real','vae') else '?',generation_seed=selected if arm in ext_arms else '?',
+      shared_seeds=len(shared),cache_index=chosen.name if arm=='vae' else '?'))
+save(pd.DataFrame(ext_examples),'external_examples')
 checks=data('Benchmark folds').query("model == 'RF'").copy()
 checks['fold']+=1
 checks=checks.rename(columns={'scheme':'split'})
@@ -175,6 +220,7 @@ sources.add(P+'images/generation_log.csv')
 sources.update(['benchmark_folds.csv','features_ds1_naoh_512.csv','features_ds2_water_512.csv'])
 sources.update(p.as_posix() for p in Path(K).glob('*.csv'))
 sources.update([K+'README.md','external_phase2/config_external.py'])
+sources.update(p.as_posix() for p in Path(E).rglob('*') if p.suffix in {'.csv','.py','.md','.html','.json'})
 index=[]
 for path in sorted(sources):
  b=Path(path).read_bytes()
@@ -297,7 +343,7 @@ para('Both arms use one adapter per cohort and training seed. The control uses s
 summary([main[i] for i in [0,3,4,7]])
 note('Equal weighting across 18 cohorts. SD is the sample SD of the three training-seed means. Smaller W* indicates closer distributions. A diversity ratio of one matches the real spread.')
 h('Reading order')
-tab('Pages|Review question|Workbook',[v.split('|') for v in ['2–4|Measurement definitions and validation|Schema, Targets','5–6|Training and paired analysis|Training checks, Paired seeds','7–10|Datasets, seeds, cohorts and uncertainty|Effects, Cohorts','11–13|RF reference and transfer|RF folds, Pooled RF','14–20|Microscopy and seed sensitivity|Examples','21–22|Selection and author decisions|Pilot, Code review','23–26|Corrected real-image benchmarks|Benchmark, Ablation, Importance','27–28|Buffered CV, real references, copying and VAE|Buffer, Real floor, F neighbors, VAE']],20,10,3)
+tab('Pages|Review question|Workbook',[v.split('|') for v in ['2–4|Measurement definitions and validation|Schema, Targets','5–6|Training and paired analysis|Training checks, Paired seeds','7–10|Datasets, seeds, cohorts and uncertainty|Effects, Cohorts','11–13|RF reference and transfer|RF folds, Pooled RF','14–20|Microscopy and seed sensitivity|Examples','21–22|Selection and author decisions|Pilot, Code review','23–26|Corrected real-image benchmarks|Benchmark, Ablation, Importance','27–28|Buffered CV, real references, copying and VAE|Buffer, Real floor, F neighbors, VAE','29?33|OpenCrystalData controls, models and images|External arms, cohorts and examples']],20,10,3)
 h('What to record')
 para('Use the workbook to assign reviewers and record the source row, check performed and any objections. The guide lists the functions to inspect. The earlier Dynamic V2 report remains available as a separate historical record.')
 src('Effects',S+'FINAL_METHODS.md')
@@ -598,7 +644,63 @@ tab('Dataset|Features|W* full|W* paired|Paired abs. delta',[
 para('Riboflavin uses 63 features in six families. The grayscale external fields use 62 features in five families, omitting color and retaining their bright-object residual masks. Paired differences weight descriptors equally, then average over fields and cohorts.')
 note('Compare within each modality. The VAE control measures reconstruction error in isolation and cannot apportion generation error between the VAE and the denoising model.')
 src('F neighbors','Neighbor cohorts','VAE','VAE cohorts')
-assert y>37 and len(pages)==28,(y,len(pages))
+page('OpenCrystalData','External microscopy and real references',
+     'These are separate experiments on grayscale microscopy. The agrochemical task has six solids loadings and the cephalexin task has two impurity conditions. Each external adapter was fitted to its own cohort. No riboflavin adapter was transferred to these images.')
+h('Source coverage and reference distances')
+ext_anchor=data('Anchor cohorts').pivot(index='key',columns='arm',values='W')
+ext_count=data('External counts').groupby('key').present.sum()
+ext_order=['random','ordered','source_full','VAE_full','VAE_paired']
+def anchor_row(k):
+ return [ext_labels[k],sum(ext_real.key==k),ext_count[k],*[f'{ext_anchor.loc[k,f]:.3f}' for f in ext_order]]
+tab('Condition|Real|Generated|Random|Ordered|Source|VAE full|VAE paired',[anchor_row(k) for k in ext_keys],19,10)
+para('Each reference uses the full real cohort SD. Random and ordered compare each fifth of a series with the remaining fields. Ordered preserves frame order. Random averages five shuffles. Source compares the 100 selected originals with all real fields in that cohort.')
+para('VAE full compares reconstructions with the entire real cohort. VAE paired compares distributions using only the 100 matching originals. Page 28 reports the separate field-by-field error. All eight cohort checks agree with the earlier corrected control within numerical precision.')
+h('What is comparable?')
+para('Use the 62 grayscale descriptors and five equally weighted families within each external cohort. Bright foreground and core masks use residuals above 12 and 24 gray levels after subtracting the Gaussian-smoothed background. Color is excluded. The riboflavin mask and six-family score use different conventions.')
+note('3,335 original fields, 800 reconstructions and 3,179 generated images. All saved synthetic files were available. At 5% loading, generation exhausted 1 slot for Dyn 0, 11 for Dyn 0.05 and 9 for Unc 0.05.')
+src('External counts','Anchor cohorts','External VAE check')
+page('OpenCrystalData','External model comparisons',
+     'Unc means unconstrained and Dyn means the original external dynamic loss. The number gives the training noise offset. The comparison uses the actual generation seeds shared by all four arms within each cohort. Lower family W* indicates closer agreement.')
+h('Cohort results by shared seed set')
+ex=data('External cohorts').query("view=='paired'").set_index(['key','arm'])
+tab('Condition|Seeds|'+ '|'.join(ext_names),[[ext_labels[k],int(ex.loc[(k,ext_arms[0]),'n']),*[f"{ex.loc[(k,a),'W']:.3f}" for a in ext_arms]] for k in ext_keys],18,10)
+h('Cohort-weighted means')
+exsum=data('External arms').query("view=='paired'").set_index(['dataset','arm'])
+exsets=[('needle','Agrochemical'),('needle_no5','Excluding 5%'),('cex','Cephalexin')]
+tab('Sample|Metric|'+ '|'.join(ext_names),[[label,metric_name,*[f"{exsum.loc[(ds,a),m]*factor:.3f}" for a in ext_arms]] for ds,label in exsets for m,metric_name,factor in [('W','Family W*',1),('RF','RF accuracy (%)',100),('diversity','Diversity ratio',1)]],17,10,2)
+para('The lowest mean W* occurs at zero offset for both compounds. The agrochemical difference between dynamic and unconstrained at zero offset narrows when the 5% cohort is excluded. At 0.1%, both arms have lower W* with offset 0.05.')
+note('RF uses a real-trained forest within each dataset. Its accuracy measures label recovery. The diversity ratio compares median pairwise distances with the real reference. One indicates equal spread. Shared generation seeds do not measure training-seed variability.')
+src('External arms','External cohorts')
+page('OpenCrystalData','Effect of the measurement corrections',
+     'The same image files were scored twice. Each entry gives the legacy and corrected standardized distances in that order. Each schema uses its own real cohort standard deviations. These changes measure the effect of rescoring existing outputs.')
+ext_comp=data('External comparison')
+def changes(ds,view):
+ g=ext_comp[(ext_comp.dataset==ds)&(ext_comp.key=='MEAN')&(ext_comp['view']==view)].set_index('arm')
+ choices=[('VAE_full','VAE full')] if view=='anchor' else list(zip(ext_arms,ext_names))
+ return [[label,*[g.loc[a,f] for f in ['W','topology','texture','junctions_per_1000px','high_freq_power_fraction','mean_log_fft_magnitude']]] for a,label in choices]
+for ds,label in [exsets[0],exsets[2]]:
+ h(label+'    /    legacy followed by corrected')
+ tab('Arm|W*|Topology|Texture|Junctions|High freq.|Log FFT',changes(ds,'anchor')+changes(ds,'paired'),20,9)
+h('Descriptor checks')
+para('Junctions now count connected clusters of junction pixels per 1,000 skeleton pixels. The old value was a fraction of junction pixels. High frequency now uses squared Fourier magnitude above 0.25 cycles per pixel divided by total power. The earlier ratio squared log magnitudes.')
+para('Mean log Fourier magnitude retained the same mathematical definition. Across 7,314 images, only junctions and high-frequency power changed by more than 0.000001 in raw descriptor units. The changes in their standardized distances can differ in direction.')
+note('The original external training loss was preserved. These results cannot establish how a model trained with the revised measurements would perform. The interactive comparison and workbook include all-image estimates and the paired-seed subset.')
+src('External comparison','External measurements')
+for part in range(2):
+ page('OpenCrystalData','Grayscale fields    /    '+('lower loadings' if not part else 'high loadings and impurities'),
+      'Each original and VAE reconstruction form a pair. The four generations share a seed within the row and were generated independently of that original. All panels use the same 0–255 grayscale mapping without contrast adjustment.')
+ for j,title in enumerate(['Original','VAE']+ext_names):
+  txt(L+44+88*j,y-9,title,10,'Times-Bold',blue,'mid')
+ y-=30
+ for k in ext_keys[4*part:4*part+4]:
+  example=next(r for r in ext_examples if r['key']==k and r['arm']==ext_arms[0])
+  txt(L,y,('Agrochemical   /   ' if k.startswith('needle') else 'Cephalexin   /   ')+ext_labels[k]+'     ·     seed '+str(example['generation_seed']),10,'Times-Bold')
+  for j,im in enumerate(ext_panels[k]):
+   c.drawImage(ImageReader(im),L+2+88*j,y-92,width=84,height=84)
+  y-=112
+ note('Selection rule for every cohort. Use the 50th of 100 originals ordered by series, frame and path, and the smallest actual seed shared by all four models in the range 42–141. No example was chosen by visual score or proximity.')
+ src('External examples')
+assert y>37 and len(pages)==33,(y,len(pages))
 c.save()
 (O/'draft.pdf').replace(O/'Results.pdf')
 with pdf.open(O/'Results.pdf') as doc:
@@ -615,3 +717,5 @@ with zipfile.ZipFile(O/'For_coauthors.zip','w',zipfile.ZIP_DEFLATED) as z:
  z.write(K+'README.md')
  for path in sorted(Path(K).glob('*.csv')):z.write(path)
  for name in sorted(Path(B).glob('*.csv')):z.write(name)
+ for name in ['comparison.html','comparison.csv','README.md','extract.py','score.py','report.py']:
+  z.write(E+name)

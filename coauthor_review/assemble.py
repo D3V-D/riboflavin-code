@@ -33,7 +33,7 @@ def source_bytes(path, digest):
 
 
 def assemble():
-    target = HERE / "Coauthor_review_F_controls.zip"
+    target = HERE / "Coauthor_review_external.zip"
     with (HERE / "Source_index.csv").open(encoding="utf-8-sig", newline="") as index:
         rows = list(csv.reader(index))[1:]
     if target.exists():
@@ -51,6 +51,9 @@ def assemble():
                 archive.write(HERE / name, "coauthor_review/" + name)
             for table in sorted((HERE / "tables").glob("*.csv")):
                 archive.write(table, "coauthor_review/tables/" + table.name)
+            for name in ("comparison.html", "comparison.csv", "README.md", "extract.py", "score.py", "report.py"):
+                path = "external_phase2/corrected_schema/" + name
+                archive.write(HERE.parent / path, path)
         except Exception:
             archive.close()
             target.unlink()
